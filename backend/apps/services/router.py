@@ -1,7 +1,10 @@
 """URL router for the services app."""
 
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
-router = DefaultRouter()
+from apps.services.views.services import ServiceViewSet
+
+router = SimpleRouter()
+router.register("", ServiceViewSet, basename="service")
 
 urls_patterns = router.urls
