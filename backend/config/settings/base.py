@@ -27,12 +27,18 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "apps.clinics",
+    "apps.subscriptions",
     "apps.users",
+    "apps.services",
     "apps.patients",
     "apps.appointments",
+    "apps.records",
     "apps.treatments",
     "apps.billing",
+    "apps.inventory",
     "apps.notifications",
+    "apps.dashboard",
     "apps.utils",
 ]
 
@@ -80,6 +86,8 @@ DATABASES = {
         },
     }
 }
+
+AUTH_USER_MODEL = "users.User"
 
 AUTH_PASSWORD_VALIDATORS = [
     {

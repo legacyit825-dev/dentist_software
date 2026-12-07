@@ -1,54 +1,83 @@
-"""Foundation model inherited by every concrete model in the project."""
-
-from uuid import uuid4
+"""Foundation models inherited by concrete models in the project."""
 
 from django.db import models
 from django.utils import timezone
 
 
+class TimeStampedModel(models.Model):
+    """Every table carries created_at / updated_at."""
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+        ordering = ["-created_at"]
+
+
+class BaseModel(TimeStampedModel):
+    """Numeric primary key used by every concrete table."""
+
+    id = models.BigAutoField(primary_key=True)
+
+    class Meta(TimeStampedModel.Meta):
+        abstract = True
+
+
 class SoftDeleteQuerySet(models.QuerySet):
     def alive(self):
-        return self.filter(is_deleted=False)
+        return self.filter(deleted_at__isnull=True)
 
     def dead(self):
-        return self.filter(is_deleted=True)
+        return self.filter(deleted_at__isnull=False)
 
     def delete(self):
-        return super().update(is_deleted=True, deleted_at=timezone.now())
+        return super().update(deleted_at=timezone.now())
 
     def hard_delete(self):
         return super().delete()
 
 
-class SoftDeleteManager(models.Manager):
+class SoftDeleteManager(models.Manager.from_queryset(SoftDeleteQuerySet)):
     def get_queryset(self):
-        return SoftDeleteQuerySet(self.model, using=self._db).filter(is_deleted=False)
+        return super().get_queryset().filter(deleted_at__isnull=True)
 
 
-class AbstractCommonBaseModel(models.Model):
-    uuid = models.UUIDField(primary_key=True, default=uuid4, editable=False)
-    active = models.BooleanField(default=True)
-    timestamp = models.DateTimeField(auto_now_add=True)
-    updated = models.DateTimeField(auto_now=True)
-    is_deleted = models.BooleanField(default=False)
+class SoftDeleteModel(BaseModel):
+    """Base for tables that hide rows instead of erasing them."""
+
     deleted_at = models.DateTimeField(null=True, blank=True)
 
     objects = SoftDeleteManager()
     all_objects = models.Manager()
 
-    class Meta:
+    class Meta(BaseModel.Meta):
         abstract = True
-        ordering = ["-timestamp"]
 
-    def soft_delete(self):
-        self.is_deleted = True
+    @property
+    def is_deleted(self):
+        return self.deleted_at is not None
+
+    def soft_delete(self, using=None):
         self.deleted_at = timezone.now()
-        self.save(update_fields=["is_deleted", "deleted_at", "updated"])
+        self.save(using=using, update_fields=["deleted_at", "updated_at"])
 
-    def restore(self):
-        self.is_deleted = False
+    def restore(self, using=None):
         self.deleted_at = None
-        self.save(update_fields=["is_deleted", "deleted_at", "updated"])
+        self.save(using=using, update_fields=["deleted_at", "updated_at"])
 
     def delete(self, using=None, keep_parents=False):
-        self.soft_delete()
+        self.soft_delete(using=using)
+
+
+class ClinicScopedModel(BaseModel):
+    """Base for tenant tables: every row belongs to one clinic."""
+
+    clinic = models.ForeignKey(
+        "clinics.Clinic",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+
+    class Meta(BaseModel.Meta):
+        abstract = True
