@@ -70,8 +70,8 @@ class SoftDeleteModel(BaseModel):
         self.soft_delete(using=using)
 
 
-class ClinicScopedModel(BaseModel):
-    """Base for tenant tables: every row belongs to one clinic."""
+class ClinicScopedMixin(models.Model):
+    """Adds the owning clinic to a tenant table."""
 
     clinic = models.ForeignKey(
         "clinics.Clinic",
@@ -79,5 +79,19 @@ class ClinicScopedModel(BaseModel):
         related_name="+",
     )
 
+    class Meta:
+        abstract = True
+
+
+class ClinicScopedModel(ClinicScopedMixin, BaseModel):
+    """Tenant table without soft delete."""
+
     class Meta(BaseModel.Meta):
+        abstract = True
+
+
+class ClinicScopedSoftDeleteModel(ClinicScopedMixin, SoftDeleteModel):
+    """Tenant table that hides rows with soft delete."""
+
+    class Meta(SoftDeleteModel.Meta):
         abstract = True

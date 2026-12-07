@@ -1,0 +1,37 @@
+"""Patient endpoints."""
+
+from rest_framework import filters, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.patients.models import Patient
+from apps.patients.serializers.patients import (
+    PatientMedicalHistorySerializer,
+    PatientSerializer,
+)
+from apps.utils.commons.mixins import ClinicScopedViewSetMixin
+
+
+class PatientViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    queryset = Patient.objects.select_related("clinic")
+    serializer_class = PatientSerializer
+    filter_backends = [filters.SearchFilter]
+    search_fields = ["first_name", "last_name", "patient_code", "phone", "email"]
+
+    @action(detail=True, methods=["get", "post"], url_path="medical-history")
+    def medical_history(self, request, pk=None):
+        patient = self.get_object()
+
+        if request.method == "GET":
+            items = patient.medical_history.all()
+            serializer = PatientMedicalHistorySerializer(items, many=True)
+            return Response(serializer.data)
+
+        serializer = PatientMedicalHistorySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(
+            clinic=self.get_clinic(),
+            patient=patient,
+            recorded_by=request.user,
+        )
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
