@@ -1,7 +1,14 @@
 """URL router for the appointments app."""
 
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
-router = DefaultRouter()
+from apps.appointments.views.appointments import (
+    AppointmentViewSet,
+    QueueEntryViewSet,
+)
+
+router = SimpleRouter()
+router.register("queue", QueueEntryViewSet, basename="queue-entry")
+router.register("", AppointmentViewSet, basename="appointment")
 
 urls_patterns = router.urls
