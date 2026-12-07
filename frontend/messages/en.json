@@ -1,0 +1,477 @@
+{
+  "Metadata": {
+    "titleDefault": "Dentora | Multi-Tenant Dental Clinic Management Platform",
+    "titleTemplate": "%s | Dentora",
+    "layoutDescription": "Multi-tenant dental clinic management SaaS platform for patient records, appointment scheduling, digital dental charts, treatment planning, billing, and role-based team operations.",
+    "homeTitle": "Dentora | Everything Your Dental Practice Needs. All in One Platform.",
+    "homeDescription": "Manage patients, appointments, dental records, treatments and billing from one connected platform. Built for modern dental practices."
+  },
+  "Brand": {
+    "name": "Harborview Dental Clinic",
+    "shortName": "Harborview",
+    "subtitle": "Dental Clinic",
+    "homeAria": "Harborview Dental Clinic Home"
+  },
+  "SaasBrand": {
+    "name": "Dentora",
+    "tagline": "Dental Practice Platform",
+    "homeAria": "Dentora Home"
+  },
+  "Nav": {
+    "languageAria": "Select language"
+  },
+  "SaasNav": {
+    "ariaPrimary": "Primary Navigation",
+    "ariaMobile": "Mobile Navigation",
+    "product": "Product",
+    "features": "Features",
+    "solutions": "Solutions",
+    "pricing": "Pricing",
+    "about": "About",
+    "login": "Login",
+    "getStarted": "Get Started",
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu"
+  },
+  "SaasHero": {
+    "supportingTag": "Built for modern dental practices.",
+    "heading": "Everything Your Dental Practice Needs. All in One Platform.",
+    "description": "Manage patients, appointments, dental records, treatments and billing from one connected platform. Give your dental team the tools to work smarter and deliver better patient experiences.",
+    "primaryCta": "Start Your Journey",
+    "secondaryCta": "Explore Features",
+    "previewBadge": "Product Preview · Illustrative Sample Data",
+    "sidebarLabel": "Clinic Workspace",
+    "sidebarClinic": "Sample Dental Practice",
+    "navDashboard": "Dashboard",
+    "navAppointments": "Appointments",
+    "navPatients": "Patients",
+    "navChart": "Dental Chart",
+    "navTreatments": "Treatments",
+    "navBilling": "Billing",
+    "navStaff": "Staff",
+    "metricAppointmentsLabel": "Today's Appointments",
+    "metricAppointmentsValue": "14 Scheduled",
+    "metricPatientsLabel": "Active Patient Profiles",
+    "metricPatientsValue": "Sample Records",
+    "metricRevenueLabel": "Daily Billing Summary",
+    "metricRevenueValue": "$2,480 Billed",
+    "scheduleTitle": "Appointment Schedule",
+    "upcomingTitle": "Upcoming Appointments",
+    "activityTitle": "Recent Patient Activity"
+  },
+  "ProductOverview": {
+    "eyebrow": "Product Overview",
+    "heading": "Your Entire Dental Practice, Connected.",
+    "description": "Explore the core clinical and operational modules built into one unified workspace. Select any module below to inspect its interface preview.",
+    "previewTag": "Module Preview · Illustrative Interface",
+    "modules": {
+      "patient-management": {
+        "title": "Patient Management",
+        "summary": "Centralized patient demographics, contact preferences, medical alerts, and visit history.",
+        "previewTitle": "Patient Profile & Medical History",
+        "row1Label": "Patient Record",
+        "row1Value": "Demographics, emergency contact, and insurance metadata",
+        "row2Label": "Medical Alerts",
+        "row2Value": "Allergies, medications, and pre-visit health disclosures",
+        "row3Label": "Visit Timeline",
+        "row3Value": "Chronological checkups, radiographs, and clinical notes"
+      },
+      "appointment-scheduling": {
+        "title": "Appointment Scheduling",
+        "summary": "Multi-chair daily schedules, room allocation, and front-desk check-in queue tracking.",
+        "previewTitle": "Daily Chair Schedule & Queue",
+        "row1Label": "Morning Block",
+        "row1Value": "Chair 1 · 09:30 AM · Routine Exam & Prophylaxis",
+        "row2Label": "Queue Status",
+        "row2Value": "Scheduled -> Checked In -> In Chair -> Completed",
+        "row3Label": "Clinician Assignment",
+        "row3Value": "Filter daily slots by dentist, hygienist, or operatory"
+      },
+      "digital-dental-chart": {
+        "title": "Digital Dental Chart",
+        "summary": "Tooth-by-tooth charting for existing restorations, findings, and completed procedures.",
+        "previewTitle": "Tooth-Level Clinical Charting",
+        "row1Label": "Tooth Notation",
+        "row1Value": "#19 (Lower Left First Molar) · Endodontic Follow-Up",
+        "row2Label": "Clinical Finding",
+        "row2Value": "Periapical radiograph reviewed; provisional crown intact",
+        "row3Label": "Procedure Log",
+        "row3Value": "Linked directly to active treatment plan and billing"
+      },
+      "treatment-planning": {
+        "title": "Treatment Planning",
+        "summary": "Phased procedure sequencing with clear clinical steps and status tracking.",
+        "previewTitle": "Phased Treatment Plan Tracker",
+        "row1Label": "Phase 1 · Preventive",
+        "row1Value": "Full-mouth diagnostic exam & ultrasonic cleaning (Completed)",
+        "row2Label": "Phase 2 · Restorative",
+        "row2Value": "Tooth #19 ceramic crown preparation & placement (In Progress)",
+        "row3Label": "Patient Review",
+        "row3Value": "Clear itemized plan ready for front-desk scheduling"
+      },
+      "prescriptions-notes": {
+        "title": "Prescriptions and Clinical Notes",
+        "summary": "Structured clinician notes and medication records tied to each patient visit.",
+        "previewTitle": "Clinical Documentation & Prescriptions",
+        "row1Label": "Structured Note",
+        "row1Value": "Subjective symptoms, clinical exam, diagnosis, and next steps",
+        "row2Label": "Prescription Entry",
+        "row2Value": "Medication, dosage schedule, duration, and issuing dentist",
+        "row3Label": "Access Scope",
+        "row3Value": "Prescribing restricted to authorized Dentist and Clinic Admin roles"
+      },
+      "billing-payments": {
+        "title": "Billing and Payments",
+        "summary": "Clinic invoices, partial payment tracking, and clear outstanding balance summaries.",
+        "previewTitle": "Invoices & Payment Tracking",
+        "row1Label": "Invoice Record",
+        "row1Value": "Procedure line items, due date, and assigned patient",
+        "row2Label": "Payment Status",
+        "row2Value": "Paid, Pending, or Overdue tracking with balance calculation",
+        "row3Label": "Accounting View",
+        "row3Value": "Dedicated Accountant workspace without exposing clinical notes"
+      },
+      "staff-management": {
+        "title": "Staff Management",
+        "summary": "Invite clinic staff, assign workspace roles, and activate or deactivate accounts.",
+        "previewTitle": "Role-Based Clinic Directory",
+        "row1Label": "Invitation Flow",
+        "row1Value": "Clinic Admin invites staff with pre-assigned workspace roles",
+        "row2Label": "Role Assignment",
+        "row2Value": "Dentist, Receptionist, Dental Assistant, Accountant, Clinic Admin",
+        "row3Label": "Account Lifecycle",
+        "row3Value": "Activate or deactivate staff access within your clinic workspace"
+      },
+      "reports-analytics": {
+        "title": "Reports and Analytics",
+        "summary": "Operational visibility across daily appointments, treatment completion, and collections.",
+        "previewTitle": "Operational & Financial Summaries",
+        "row1Label": "Schedule Utilization",
+        "row1Value": "Track completed, checked-in, and cancelled visits by day",
+        "row2Label": "Treatment Pipeline",
+        "row2Value": "Monitor planned vs. completed restorative and preventive care",
+        "row3Label": "Collection Overview",
+        "row3Value": "Review billed totals against collected and pending balances"
+      }
+    }
+  },
+  "Features": {
+    "eyebrow": "Core Capabilities",
+    "heading": "Purpose-Built Tools for Dental Clinic Operations",
+    "description": "Every feature is designed around real dental clinic workflows—from front-desk intake to chairside charting and financial reconciliation.",
+    "items": {
+      "patient-management": {
+        "title": "Patient Management",
+        "description": "Organize patient profiles, medical histories and treatment records."
+      },
+      "appointment-scheduling": {
+        "title": "Appointment Scheduling",
+        "description": "Manage appointments, daily schedules and patient queues."
+      },
+      "digital-dental-chart": {
+        "title": "Digital Dental Chart",
+        "description": "Record dental conditions, procedures and treatment progress."
+      },
+      "treatment-planning": {
+        "title": "Treatment Planning",
+        "description": "Create treatment plans and monitor patient progress."
+      },
+      "billing-payments": {
+        "title": "Billing and Payments",
+        "description": "Generate invoices, record payments and track outstanding balances."
+      },
+      "reports-analytics": {
+        "title": "Reports and Analytics",
+        "description": "Understand clinic performance through useful reports and dashboards."
+      },
+      "staff-management": {
+        "title": "Staff Management",
+        "description": "Manage clinic employees and assign role-based access."
+      }
+    }
+  },
+  "TeamRoles": {
+    "eyebrow": "Role-Based Workflows",
+    "heading": "Designed for Every Dental Team Member",
+    "description": "Each role receives focused navigation and workspace permissions aligned with their daily clinical, administrative, or financial responsibilities.",
+    "previewHeader": "Workspace View Preview",
+    "items": {
+      "clinic-admin": {
+        "roleBadge": "CLINIC_ADMIN",
+        "title": "Clinic Administrators",
+        "description": "Manage clinic settings, staff, services and operations.",
+        "highlights": [
+          "Invite dentists, receptionists, assistants, and accountants",
+          "Assign clinic roles and activate or deactivate staff accounts",
+          "Monitor appointments, patients, billing, and clinic configuration"
+        ],
+        "previewTitle": "Clinic Administration Console",
+        "previewStat1Label": "Team Directory",
+        "previewStat1Value": "Invite & Manage Roles",
+        "previewStat2Label": "Workspace Scope",
+        "previewStat2Value": "Clinic Settings & Operations"
+      },
+      "dentist": {
+        "roleBadge": "DENTIST",
+        "title": "Dentists",
+        "description": "Access patient histories, update dental charts, create treatment plans and prescriptions.",
+        "highlights": [
+          "Review scheduled chair appointments and medical histories",
+          "Document tooth-level dental chart findings and treatment notes",
+          "Issue patient prescriptions within the clinic workspace"
+        ],
+        "previewTitle": "Clinician Chart & Prescription View",
+        "previewStat1Label": "Clinical Records",
+        "previewStat1Value": "Dental Charts & Notes",
+        "previewStat2Label": "Prescriptions",
+        "previewStat2Value": "Direct Rx Authoring"
+      },
+      "receptionist": {
+        "roleBadge": "RECEPTIONIST",
+        "title": "Receptionists",
+        "description": "Register patients, schedule appointments and manage queues.",
+        "highlights": [
+          "Register new patients and verify contact information",
+          "Book appointments by room, date, and assigned dentist",
+          "Update patient queue status from Scheduled to Checked In"
+        ],
+        "previewTitle": "Front Desk Schedule & Intake",
+        "previewStat1Label": "Patient Queue",
+        "previewStat1Value": "Check-In & Room Status",
+        "previewStat2Label": "Scheduling",
+        "previewStat2Value": "Book & Reschedule Visits"
+      },
+      "dental-assistant": {
+        "roleBadge": "DENTAL_ASSISTANT",
+        "title": "Dental Assistants",
+        "description": "Support clinical workflows and patient preparation.",
+        "highlights": [
+          "View upcoming chair schedule and room assignments",
+          "Track chairside preparation status before dentist arrival",
+          "Assist with clinical chart updates during procedures"
+        ],
+        "previewTitle": "Chairside Readiness Queue",
+        "previewStat1Label": "Room Prep",
+        "previewStat1Value": "Pending -> Ready -> Done",
+        "previewStat2Label": "Chair Support",
+        "previewStat2Value": "Chart Entry Updates"
+      },
+      "accountant": {
+        "roleBadge": "ACCOUNTANT",
+        "title": "Accountants",
+        "description": "Manage invoices, payments and financial reporting.",
+        "highlights": [
+          "Track billed totals, collected payments, and overdue balances",
+          "Record invoice settlements cleanly in the clinic ledger",
+          "Focus strictly on financial views without clinical chart clutter"
+        ],
+        "previewTitle": "Financial Ledger & Invoices",
+        "previewStat1Label": "Billing Ledger",
+        "previewStat1Value": "Paid, Pending & Overdue",
+        "previewStat2Label": "Reconciliation",
+        "previewStat2Value": "Record Patient Payments"
+      }
+    }
+  },
+  "MultiTenant": {
+    "eyebrow": "Multi-Tenant Architecture",
+    "heading": "One Platform. Every Clinic. Complete Independence.",
+    "description": "Built from the ground up as a multi-tenant SaaS platform. Each subscribing dental clinic operates inside its own dedicated workspace while benefiting from centralized software updates.",
+    "pillars": {
+      "independent-workspaces": {
+        "title": "Independent Clinic Workspaces",
+        "description": "Every clinic operates in a dedicated workspace with its own operational boundary."
+      },
+      "separate-records": {
+        "title": "Separate Patient & Appointment Records",
+        "description": "Patients, schedules, charts, and invoices remain scoped strictly to their owning clinic."
+      },
+      "role-based-access": {
+        "title": "Role-Based Staff Access",
+        "description": "Granular permissions ensure staff members only see workflows matching their assigned role."
+      },
+      "clinic-settings": {
+        "title": "Clinic-Specific Settings",
+        "description": "Configure clinic details, operating hours, and staff rosters independently per location."
+      },
+      "subscription-access": {
+        "title": "Subscription-Based Access",
+        "description": "Select a plan aligned with clinic size and manage workspace access through your subscription."
+      },
+      "centralized-platform": {
+        "title": "Centralized Platform, Independent Operations",
+        "description": "Multi-branch clinicians can switch between authorized clinics without mixing records."
+      }
+    },
+    "diagramTitle": "Centralized SaaS Platform",
+    "diagramSubtitle": "Shared application infrastructure serving isolated tenant workspaces",
+    "workspaceAName": "Clinic Workspace A",
+    "workspaceADetail": "Isolated patients, appointments & billing",
+    "workspaceBName": "Clinic Workspace B",
+    "workspaceBDetail": "Isolated staff roles & dental charts",
+    "workspaceCName": "Clinic Workspace C",
+    "workspaceCDetail": "Independent settings & subscription"
+  },
+  "WorkSmarter": {
+    "eyebrow": "Workflow Demonstration",
+    "heading": "See How Your Clinic Can Work Smarter",
+    "description": "Follow how a typical dental visit moves cleanly through the platform without paper handoffs or disconnected spreadsheets.",
+    "steps": {
+      "step1Tag": "Step 01 · Front Desk",
+      "step1Title": "Structured Intake & Check-In",
+      "step1Description": "Receptionists register patient profiles, assign a dentist and operatory room, and mark arrivals in the live clinic queue.",
+      "step1Preview": "Patient Check-In -> Assigned to Suite 2",
+      "step2Tag": "Step 02 · Chairside",
+      "step2Title": "Connected Dental Charting & Care",
+      "step2Description": "Dental assistants prepare the chart entry while dentists record tooth findings, treatment progress, and prescriptions.",
+      "step2Preview": "Tooth #19 Note Saved -> Rx Ready",
+      "step3Tag": "Step 03 · Billing",
+      "step3Title": "Transparent Invoicing & Follow-Up",
+      "step3Description": "Completed procedures flow into clinic invoices so receptionists or accountants can track payments and outstanding balances.",
+      "step3Preview": "Invoice Generated -> Balance Tracked"
+    }
+  },
+  "Pricing": {
+    "eyebrow": "Subscription Plans",
+    "heading": "Simple, Transparent Plans for Growing Dental Clinics",
+    "description": "Choose a workspace tier that fits your team size today and adjust as your practice expands.",
+    "placeholderNotice": "Placeholder pricing shown for demonstration and planning purposes. Final billing integration will be connected in production.",
+    "monthly": "Monthly",
+    "annual": "Annual",
+    "annualTag": "Annual Billing Preview",
+    "perMonth": "/ month",
+    "recommended": "Recommended",
+    "getStarted": "Get Started",
+    "comparisonTitle": "Plan Feature Comparison",
+    "comparisonFeatureHeader": "Platform Capability",
+    "included": "Included",
+    "notIncluded": "Not included",
+    "plans": {
+      "starter": {
+        "name": "Starter",
+        "description": "For small dental practices.",
+        "features": [
+          "Up to 6 clinic staff accounts",
+          "Patient profiles & medical alerts",
+          "Appointment scheduling & check-in queue",
+          "Basic invoice and payment tracking"
+        ]
+      },
+      "professional": {
+        "name": "Professional",
+        "description": "For growing dental clinics.",
+        "features": [
+          "Up to 25 clinic staff accounts",
+          "Digital dental chart & treatment planning",
+          "Prescriptions & structured clinical notes",
+          "Full role-based staff permissions"
+        ]
+      },
+      "enterprise": {
+        "name": "Enterprise",
+        "description": "For larger dental organizations or multi-location operations.",
+        "features": [
+          "Up to 100 staff accounts per clinic",
+          "Multi-clinic workspace switching",
+          "Centralized oversight across branches",
+          "Full clinical, billing & operational suite"
+        ]
+      }
+    },
+    "comparisonRows": {
+      "patientProfiles": "Patient Management & Profiles",
+      "appointmentsQueue": "Appointment Scheduling & Queue",
+      "dentalChart": "Digital Dental Chart",
+      "treatmentPlansRx": "Treatment Planning & Prescriptions",
+      "billingInvoices": "Billing, Invoices & Payments",
+      "rolePermissions": "Role-Based Staff Access",
+      "multiLocation": "Multi-Location Clinic Switching"
+    }
+  },
+  "Faq": {
+    "eyebrow": "Frequently Asked Questions",
+    "heading": "Answers for Dental Clinic Owners and Teams",
+    "description": "Everything you need to know about onboarding your clinic, inviting staff, and managing workspaces.",
+    "items": {
+      "what-is-platform": {
+        "question": "What is this dental management platform?",
+        "answer": "It is a multi-tenant Dental Clinic Management SaaS platform that unifies patient profiles, appointment scheduling, digital dental charting, treatment plans, prescriptions, billing, and staff role management inside one web application."
+      },
+      "multiple-clinics": {
+        "question": "Can multiple dental clinics use the platform?",
+        "answer": "Yes. Each subscribing dental clinic receives its own isolated workspace. Clinics never share patient lists, schedules, or financial ledgers with other clinics on the platform."
+      },
+      "manage-staff": {
+        "question": "Can each clinic manage its own staff?",
+        "answer": "Yes. Clinic Administrators can invite dentists, receptionists, dental assistants, accountants, or additional clinic admins, edit staff profiles, and activate or deactivate accounts within their clinic."
+      },
+      "appointments-records": {
+        "question": "Can I manage appointments and patient records?",
+        "answer": "Yes. Receptionists and clinicians can register patients, schedule appointments by operatory and dentist, track check-in status, and maintain dental charts and clinical notes."
+      },
+      "how-subscription-works": {
+        "question": "How does the subscription work?",
+        "answer": "Each clinic selects a subscription plan (Starter, Professional, or Enterprise) during clinic registration. Billing tiers determine staff capacity and multi-location capabilities."
+      },
+      "upgrade-subscription": {
+        "question": "Can I upgrade my subscription?",
+        "answer": "Yes. As your dental practice adds more chairs, staff members, or additional locations, your clinic subscription tier can be upgraded without migrating your existing clinic records."
+      },
+      "how-to-register": {
+        "question": "How do I register my clinic?",
+        "answer": "Click Get Started or Start Your Journey to open the clinic registration flow, enter your clinic and owner details, choose a plan, and launch your Clinic Admin workspace."
+      },
+      "role-permissions": {
+        "question": "Can different staff members have different permissions?",
+        "answer": "Yes. The platform enforces centralized role-based access across Clinic Admin, Dentist, Receptionist, Dental Assistant, and Accountant roles so each team member sees only the tools relevant to their job."
+      }
+    }
+  },
+  "FinalCta": {
+    "heading": "Ready to Simplify Your Dental Practice?",
+    "description": "Bring your clinic operations together with one connected dental management platform.",
+    "cta": "Get Started Today",
+    "secondary": "Sign In to Workspace"
+  },
+  "SaasFooter": {
+    "description": "A multi-tenant dental practice management platform built to help independent clinics coordinate patients, scheduling, clinical records, and billing.",
+    "productHeading": "Platform",
+    "resourcesHeading": "Access & Legal",
+    "contactHeading": "Contact",
+    "productOverview": "Product overview",
+    "features": "Features",
+    "solutions": "Solutions",
+    "pricing": "Pricing",
+    "about": "About",
+    "contact": "Contact",
+    "login": "Login",
+    "registerClinic": "Register Clinic",
+    "privacyPolicy": "Privacy Policy",
+    "termsConditions": "Terms and Conditions",
+    "contactEmail": "support@dentora-platform.example",
+    "contactNote": "For clinic onboarding inquiries, reach our team by email or start directly via clinic registration.",
+    "copyright": "© {year} Dentora Dental Management Platform. All rights reserved."
+  },
+  "SaasLegal": {
+    "subtitle": "Dentora Platform — Information Notice",
+    "privacyTitle": "Privacy Policy",
+    "privacyBody1": "Dentora is designed around independent clinic workspaces. Patient, clinical, and billing records created within a clinic workspace remain scoped to that clinic tenant.",
+    "privacyBody2": "In the current frontend preview environment, demo records and simulated sessions are stored only in your browser for evaluation and are not transmitted to an external server.",
+    "termsTitle": "Terms and Conditions",
+    "termsBody1": "Subscription tiers, placeholder pricing, and illustrative product previews on this website are provided to demonstrate platform workflows prior to live backend and billing integration.",
+    "termsBody2": "Clinical documentation features support dental practice workflows and do not substitute professional clinical judgment.",
+    "close": "Close"
+  },
+  "System": {
+    "loading": "Loading Dentora Platform...",
+    "errorEyebrow": "Something Went Wrong",
+    "errorTitle": "Unable to load this page",
+    "errorDescription": "An unexpected error occurred while rendering the page. Please try again or return to the homepage.",
+    "tryAgain": "Try Again",
+    "returnHome": "Return Home",
+    "notFoundEyebrow": "404 Error",
+    "notFoundTitle": "Page Not Found",
+    "notFoundDescription": "The page you requested could not be found. Return to the homepage to explore the platform or sign in to your clinic workspace.",
+    "backHome": "Back to Homepage"
+  }
+}

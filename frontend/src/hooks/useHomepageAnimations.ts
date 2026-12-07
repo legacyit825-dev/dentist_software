@@ -28,10 +28,12 @@ export function useHomepageAnimations(containerRef: RefObject<HTMLElement | null
           })
         }
 
-        // Gentle hero image reveal
-        const heroImage = container.querySelector<HTMLElement>("[data-hero-image]")
-        if (heroImage) {
-          gsap.from(heroImage, {
+        // Gentle hero dashboard preview / image reveal
+        const heroPreview = container.querySelector<HTMLElement>(
+          "[data-hero-preview], [data-hero-image]"
+        )
+        if (heroPreview) {
+          gsap.from(heroPreview, {
             y: 14,
             opacity: 0,
             duration: 0.65,

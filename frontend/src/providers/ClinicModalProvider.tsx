@@ -5,16 +5,16 @@ import { createContext, useContext, useState, type ReactNode } from "react"
 import { AppointmentDialog } from "@/components/shared/AppointmentDialog"
 import { LegalDialog, type LegalDocType } from "@/components/shared/LegalDialog"
 import { ServiceDetailDialog } from "@/components/shared/ServiceDetailDialog"
-import type { DentalService } from "@/data/clinicData"
+import type { DentistId, ServiceId } from "@/data/clinicData"
 
 interface OpenAppointmentOptions {
-  serviceTitle?: string
-  doctorName?: string
+  serviceId?: ServiceId
+  doctorId?: DentistId
 }
 
 interface ClinicModalContextValue {
   openAppointment: (options?: OpenAppointmentOptions) => void
-  openServiceDetail: (service: DentalService) => void
+  openServiceDetail: (serviceId: ServiceId) => void
   openLegal: (docType: Exclude<LegalDocType, null>) => void
 }
 
@@ -22,20 +22,19 @@ const ClinicModalContext = createContext<ClinicModalContextValue | null>(null)
 
 export function ClinicModalProvider({ children }: { children: ReactNode }) {
   const [appointmentOpen, setAppointmentOpen] = useState(false)
-  const [selectedServiceTitle, setSelectedServiceTitle] = useState("")
-  const [selectedDoctorName, setSelectedDoctorName] = useState("")
-  const [activeServiceDetail, setActiveServiceDetail] =
-    useState<DentalService | null>(null)
+  const [selectedServiceId, setSelectedServiceId] = useState<ServiceId | "">("")
+  const [selectedDoctorId, setSelectedDoctorId] = useState<DentistId | "">("")
+  const [activeServiceId, setActiveServiceId] = useState<ServiceId | null>(null)
   const [legalDoc, setLegalDoc] = useState<LegalDocType>(null)
 
   function openAppointment(options?: OpenAppointmentOptions) {
-    setSelectedServiceTitle(options?.serviceTitle ?? "")
-    setSelectedDoctorName(options?.doctorName ?? "")
+    setSelectedServiceId(options?.serviceId ?? "")
+    setSelectedDoctorId(options?.doctorId ?? "")
     setAppointmentOpen(true)
   }
 
-  function openServiceDetail(service: DentalService) {
-    setActiveServiceDetail(service)
+  function openServiceDetail(serviceId: ServiceId) {
+    setActiveServiceId(serviceId)
   }
 
   function openLegal(docType: Exclude<LegalDocType, null>) {
@@ -51,14 +50,14 @@ export function ClinicModalProvider({ children }: { children: ReactNode }) {
       <AppointmentDialog
         open={appointmentOpen}
         onOpenChange={setAppointmentOpen}
-        initialService={selectedServiceTitle}
-        initialDoctor={selectedDoctorName}
+        initialServiceId={selectedServiceId}
+        initialDoctorId={selectedDoctorId}
       />
 
       <ServiceDetailDialog
-        service={activeServiceDetail}
-        onClose={() => setActiveServiceDetail(null)}
-        onBookService={(serviceTitle) => openAppointment({ serviceTitle })}
+        serviceId={activeServiceId}
+        onClose={() => setActiveServiceId(null)}
+        onBookService={(serviceId) => openAppointment({ serviceId })}
       />
 
       <LegalDialog docType={legalDoc} onClose={() => setLegalDoc(null)} />

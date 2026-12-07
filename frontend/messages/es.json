@@ -1,0 +1,477 @@
+{
+  "Metadata": {
+    "titleDefault": "Dentora | Plataforma Multi-Clínica de Gestión Dental",
+    "titleTemplate": "%s | Dentora",
+    "layoutDescription": "Plataforma SaaS multi-clínica para la gestión de clínicas dentales: pacientes, citas, odontograma digital, planes de tratamiento, facturación y control de equipo por roles.",
+    "homeTitle": "Dentora | Todo lo que Su Clínica Dental Necesita en Una Sola Plataforma.",
+    "homeDescription": "Gestione pacientes, citas, historiales dentales, tratamientos y facturación desde una plataforma conectada. Diseñada para clínicas dentales modernas."
+  },
+  "Brand": {
+    "name": "Clínica Dental Harborview",
+    "shortName": "Harborview",
+    "subtitle": "Clínica Dental",
+    "homeAria": "Inicio de Clínica Dental Harborview"
+  },
+  "SaasBrand": {
+    "name": "Dentora",
+    "tagline": "Plataforma de Gestión Dental",
+    "homeAria": "Inicio de Dentora"
+  },
+  "Nav": {
+    "languageAria": "Seleccionar idioma"
+  },
+  "SaasNav": {
+    "ariaPrimary": "Navegación principal",
+    "ariaMobile": "Navegación móvil",
+    "product": "Producto",
+    "features": "Funciones",
+    "solutions": "Soluciones",
+    "pricing": "Precios",
+    "about": "Acerca de",
+    "login": "Iniciar Sesión",
+    "getStarted": "Comenzar",
+    "openMenu": "Abrir menú de navegación",
+    "closeMenu": "Cerrar menú de navegación"
+  },
+  "SaasHero": {
+    "supportingTag": "Diseñada para clínicas dentales modernas.",
+    "heading": "Todo lo que Su Clínica Dental Necesita. En Una Sola Plataforma.",
+    "description": "Gestione pacientes, citas, historiales dentales, tratamientos y facturación desde una plataforma conectada. Brinde a su equipo dental las herramientas para trabajar con mayor agilidad y ofrecer una mejor experiencia al paciente.",
+    "primaryCta": "Comenzar Ahora",
+    "secondaryCta": "Explorar Funciones",
+    "previewBadge": "Vista Previa del Producto · Datos Ilustrativos de Muestra",
+    "sidebarLabel": "Espacio de Clínica",
+    "sidebarClinic": "Clínica Dental de Muestra",
+    "navDashboard": "Panel",
+    "navAppointments": "Citas",
+    "navPatients": "Pacientes",
+    "navChart": "Odontograma",
+    "navTreatments": "Tratamientos",
+    "navBilling": "Facturación",
+    "navStaff": "Personal",
+    "metricAppointmentsLabel": "Citas de Hoy",
+    "metricAppointmentsValue": "14 Programadas",
+    "metricPatientsLabel": "Perfiles de Pacientes",
+    "metricPatientsValue": "Registros de Muestra",
+    "metricRevenueLabel": "Resumen de Facturación",
+    "metricRevenueValue": "$2,480 Facturado",
+    "scheduleTitle": "Agenda de Citas",
+    "upcomingTitle": "Próximas Citas",
+    "activityTitle": "Actividad Reciente de Pacientes"
+  },
+  "ProductOverview": {
+    "eyebrow": "Visión General del Producto",
+    "heading": "Toda Su Clínica Dental, Conectada.",
+    "description": "Explore los módulos clínicos y operativos integrados en un espacio de trabajo unificado. Seleccione cualquier módulo para ver su vista previa.",
+    "previewTag": "Vista Previa del Módulo · Interfaz Ilustrativa",
+    "modules": {
+      "patient-management": {
+        "title": "Gestión de Pacientes",
+        "summary": "Datos demográficos centralizados, preferencias de contacto, alertas médicas e historial de visitas.",
+        "previewTitle": "Perfil del Paciente e Historial Médico",
+        "row1Label": "Registro del Paciente",
+        "row1Value": "Datos personales, contacto de emergencia y seguro",
+        "row2Label": "Alertas Médicas",
+        "row2Value": "Alergias, medicación y antecedentes clínicos previos",
+        "row3Label": "Historial de Visitas",
+        "row3Value": "Revisiones cronológicas, radiografías y notas clínicas"
+      },
+      "appointment-scheduling": {
+        "title": "Agenda de Citas",
+        "summary": "Horarios diarios por sillón, asignación de consultorios y control de sala de espera.",
+        "previewTitle": "Agenda Diaria y Cola de Atención",
+        "row1Label": "Bloque Matutino",
+        "row1Value": "Sillón 1 · 09:30 AM · Revisión y Profilaxis",
+        "row2Label": "Estado en Cola",
+        "row2Value": "Programada -> Registrada -> En Sillón -> Completada",
+        "row3Label": "Asignación Clínica",
+        "row3Value": "Filtre turnos por odontólogo, higienista o consultorio"
+      },
+      "digital-dental-chart": {
+        "title": "Odontograma Digital",
+        "summary": "Registro pieza por pieza de hallazgos dentales, restauraciones y evolución clínica.",
+        "previewTitle": "Registro Clínico por Pieza Dental",
+        "row1Label": "Notación Dental",
+        "row1Value": "#19 (Primer Molar Inferior Izquierdo) · Control Endodóntico",
+        "row2Label": "Hallazgo Clínico",
+        "row2Value": "Radiografía periapical revisada; corona provisional estable",
+        "row3Label": "Registro de Procedimiento",
+        "row3Value": "Vinculado directamente al plan de tratamiento y factura"
+      },
+      "treatment-planning": {
+        "title": "Planificación de Tratamientos",
+        "summary": "Secuencia por fases de procedimientos con seguimiento claro de avance clínico.",
+        "previewTitle": "Seguimiento de Plan de Tratamiento",
+        "row1Label": "Fase 1 · Preventiva",
+        "row1Value": "Examen diagnóstico completo y limpieza ultrasónica (Completada)",
+        "row2Label": "Fase 2 · Restauradora",
+        "row2Value": "Preparación y colocación de corona cerámica #19 (En Curso)",
+        "row3Label": "Revisión con Paciente",
+        "row3Value": "Plan detallado listo para programación en recepción"
+      },
+      "prescriptions-notes": {
+        "title": "Recetas y Notas Clínicas",
+        "summary": "Notas clínicas estructuradas y recetas médicas vinculadas a cada consulta.",
+        "previewTitle": "Documentación Clínica y Recetas",
+        "row1Label": "Nota Estructurada",
+        "row1Value": "Síntomas, exploración clínica, diagnóstico y próximos pasos",
+        "row2Label": "Emisión de Receta",
+        "row2Value": "Medicamento, pauta de dosificación, duración y odontólogo",
+        "row3Label": "Control de Acceso",
+        "row3Value": "Emisión restringida a roles autorizados de Dentista y Admin"
+      },
+      "billing-payments": {
+        "title": "Facturación y Pagos",
+        "summary": "Facturas de clínica, registro de cobros parciales y control de saldos pendientes.",
+        "previewTitle": "Facturas y Control de Pagos",
+        "row1Label": "Registro de Factura",
+        "row1Value": "Detalle de procedimientos, fecha de vencimiento y paciente",
+        "row2Label": "Estado de Pago",
+        "row2Value": "Seguimiento Pagada, Pendiente o Vencida con saldo calculado",
+        "row3Label": "Vista Contable",
+        "row3Value": "Espacio exclusivo para Contabilidad sin exponer notas clínicas"
+      },
+      "staff-management": {
+        "title": "Gestión de Personal",
+        "summary": "Invite colaboradores, asigne roles de clínica y active o desactive cuentas.",
+        "previewTitle": "Directorio de Clínica por Roles",
+        "row1Label": "Flujo de Invitación",
+        "row1Value": "El Admin de Clínica invita personal con rol preasignado",
+        "row2Label": "Asignación de Roles",
+        "row2Value": "Dentista, Recepcionista, Asistente Dental, Contador, Admin",
+        "row3Label": "Ciclo de Cuenta",
+        "row3Value": "Active o desactive el acceso del personal dentro de su clínica"
+      },
+      "reports-analytics": {
+        "title": "Reportes y Analítica",
+        "summary": "Visibilidad operativa sobre citas diarias, avance de tratamientos y recaudación.",
+        "previewTitle": "Resúmenes Operativos y Financieros",
+        "row1Label": "Uso de Agenda",
+        "row1Value": "Controle citas completadas, en sala y canceladas por día",
+        "row2Label": "Flujo de Tratamientos",
+        "row2Value": "Supervise tratamientos planificados frente a completados",
+        "row3Label": "Resumen de Cobros",
+        "row3Value": "Compare totales facturados frente a montos cobrados y pendientes"
+      }
+    }
+  },
+  "Features": {
+    "eyebrow": "Capacidades Principales",
+    "heading": "Herramientas Diseñadas para la Operación Dental",
+    "description": "Cada función responde a flujos reales de clínica: desde la recepción del paciente hasta el odontograma y el cierre contable.",
+    "items": {
+      "patient-management": {
+        "title": "Gestión de Pacientes",
+        "description": "Organice perfiles de pacientes, historiales médicos y registros de tratamiento."
+      },
+      "appointment-scheduling": {
+        "title": "Agenda de Citas",
+        "description": "Administre citas, horarios diarios y colas de atención de pacientes."
+      },
+      "digital-dental-chart": {
+        "title": "Odontograma Digital",
+        "description": "Registre afecciones dentales, procedimientos y progreso del tratamiento."
+      },
+      "treatment-planning": {
+        "title": "Planificación de Tratamientos",
+        "description": "Cree planes de tratamiento y supervise el avance de cada paciente."
+      },
+      "billing-payments": {
+        "title": "Facturación y Pagos",
+        "description": "Genere facturas, registre pagos y controle saldos pendientes."
+      },
+      "reports-analytics": {
+        "title": "Reportes y Analítica",
+        "description": "Comprenda el rendimiento de la clínica mediante reportes y paneles claros."
+      },
+      "staff-management": {
+        "title": "Gestión de Personal",
+        "description": "Administre empleados de la clínica y asigne acceso basado en roles."
+      }
+    }
+  },
+  "TeamRoles": {
+    "eyebrow": "Flujos por Rol",
+    "heading": "Diseñada para Cada Integrante del Equipo Dental",
+    "description": "Cada rol cuenta con navegación y permisos enfocados en sus responsabilidades clínicas, administrativas o financieras.",
+    "previewHeader": "Vista Previa del Espacio",
+    "items": {
+      "clinic-admin": {
+        "roleBadge": "CLINIC_ADMIN",
+        "title": "Administradores de Clínica",
+        "description": "Gestione la configuración de la clínica, el personal, los servicios y las operaciones.",
+        "highlights": [
+          "Invite dentistas, recepcionistas, asistentes y contadores",
+          "Asigne roles de clínica y active o desactive cuentas de personal",
+          "Supervise citas, pacientes, facturación y configuración operativa"
+        ],
+        "previewTitle": "Consola de Administración de Clínica",
+        "previewStat1Label": "Directorio del Equipo",
+        "previewStat1Value": "Invitar y Asignar Roles",
+        "previewStat2Label": "Alcance del Espacio",
+        "previewStat2Value": "Ajustes y Operación"
+      },
+      "dentist": {
+        "roleBadge": "DENTIST",
+        "title": "Odontólogos",
+        "description": "Acceda a historiales clínicos, actualice odontogramas, cree planes de tratamiento y emita recetas.",
+        "highlights": [
+          "Revise citas en sillón e historiales médicos del paciente",
+          "Documente hallazgos en el odontograma y notas clínicas",
+          "Emita recetas médicas dentro del espacio de su clínica"
+        ],
+        "previewTitle": "Vista Clínica de Odontograma y Recetas",
+        "previewStat1Label": "Registros Clínicos",
+        "previewStat1Value": "Odontogramas y Notas",
+        "previewStat2Label": "Recetas",
+        "previewStat2Value": "Emisión Directa de Rx"
+      },
+      "receptionist": {
+        "roleBadge": "RECEPTIONIST",
+        "title": "Recepcionistas",
+        "description": "Registre pacientes, programe citas y gestione colas de espera.",
+        "highlights": [
+          "Registre nuevos pacientes y verifique datos de contacto",
+          "Agende citas por consultorio, fecha y odontólogo asignado",
+          "Actualice el estado en sala desde Programada hasta Registrada"
+        ],
+        "previewTitle": "Agenda e Ingreso en Recepción",
+        "previewStat1Label": "Cola de Pacientes",
+        "previewStat1Value": "Registro y Estado en Sala",
+        "previewStat2Label": "Programación",
+        "previewStat2Value": "Agendar y Reprogramar"
+      },
+      "dental-assistant": {
+        "roleBadge": "DENTAL_ASSISTANT",
+        "title": "Asistentes Dentales",
+        "description": "Apoye los flujos clínicos y la preparación del paciente.",
+        "highlights": [
+          "Consulte la agenda del día y asignación de consultorios",
+          "Controle el estado de preparación previa a la atención",
+          "Colabore en la actualización de notas clínicas del sillón"
+        ],
+        "previewTitle": "Cola de Preparación Clínica",
+        "previewStat1Label": "Preparación",
+        "previewStat1Value": "Pendiente -> Lista -> Completa",
+        "previewStat2Label": "Apoyo en Sillón",
+        "previewStat2Value": "Actualización de Ficha"
+      },
+      "accountant": {
+        "roleBadge": "ACCOUNTANT",
+        "title": "Contadores",
+        "description": "Gestione facturas, cobros y reportes financieros.",
+        "highlights": [
+          "Supervise totales facturados, cobros y saldos vencidos",
+          "Registre pagos de facturas en el libro contable de la clínica",
+          "Enfoque financiero limpio sin saturación de fichas clínicas"
+        ],
+        "previewTitle": "Libro Financiero y Facturas",
+        "previewStat1Label": "Facturación",
+        "previewStat1Value": "Pagadas, Pendientes y Vencidas",
+        "previewStat2Label": "Conciliación",
+        "previewStat2Value": "Registro de Pagos"
+      }
+    }
+  },
+  "MultiTenant": {
+    "eyebrow": "Arquitectura Multi-Clínica",
+    "heading": "Una Plataforma. Cada Clínica. Independencia Total.",
+    "description": "Diseñada como una plataforma SaaS multi-tenant. Cada clínica dental suscrita trabaja en su propio espacio independiente mientras recibe mejoras centralizadas.",
+    "pillars": {
+      "independent-workspaces": {
+        "title": "Espacios de Clínica Independientes",
+        "description": "Cada clínica opera en un espacio propio con límites operativos definidos."
+      },
+      "separate-records": {
+        "title": "Registros Separados de Pacientes y Citas",
+        "description": "Pacientes, agendas, odontogramas y facturas permanecen asociados estrictamente a su clínica."
+      },
+      "role-based-access": {
+        "title": "Acceso por Roles de Personal",
+        "description": "Permisos granulares garantizan que cada integrante vea solo las herramientas de su rol."
+      },
+      "clinic-settings": {
+        "title": "Configuración Propia por Clínica",
+        "description": "Configure datos de clínica, horarios y equipo de forma independiente por sede."
+      },
+      "subscription-access": {
+        "title": "Acceso Basado en Suscripción",
+        "description": "Elija un plan acorde al tamaño de su clínica y gestione su acceso mediante suscripción."
+      },
+      "centralized-platform": {
+        "title": "Plataforma Centralizada, Operación Autónoma",
+        "description": "Los profesionales con acceso a varias sedes cambian de clínica sin mezclar registros."
+      }
+    },
+    "diagramTitle": "Plataforma SaaS Centralizada",
+    "diagramSubtitle": "Infraestructura compartida que atiende espacios independientes por clínica",
+    "workspaceAName": "Espacio de Clínica A",
+    "workspaceADetail": "Pacientes, citas y facturación aislados",
+    "workspaceBName": "Espacio de Clínica B",
+    "workspaceBDetail": "Roles de equipo y fichas dentales aislados",
+    "workspaceCName": "Espacio de Clínica C",
+    "workspaceCDetail": "Configuración y suscripción independientes"
+  },
+  "WorkSmarter": {
+    "eyebrow": "Demostración de Flujo",
+    "heading": "Vea Cómo Su Clínica Puede Trabajar con Mayor Inteligencia",
+    "description": "Observe cómo una consulta dental típica fluye en la plataforma sin papeles sueltos ni hojas de cálculo desconectadas.",
+    "steps": {
+      "step1Tag": "Paso 01 · Recepción",
+      "step1Title": "Ingreso Estructurado y Registro",
+      "step1Description": "Recepción registra perfiles de pacientes, asigna odontólogo y consultorio, y actualiza la llegada en cola.",
+      "step1Preview": "Registro de Paciente -> Asignado a Sala 2",
+      "step2Tag": "Paso 02 · Consultorio",
+      "step2Title": "Odontograma y Atención Conectados",
+      "step2Description": "El asistente prepara la ficha mientras el odontólogo documenta hallazgos por pieza, evolución y recetas.",
+      "step2Preview": "Nota Pieza #19 Guardada -> Receta Lista",
+      "step3Tag": "Paso 03 · Facturación",
+      "step3Title": "Facturación Transparente y Seguimiento",
+      "step3Description": "Los tratamientos completados pasan a facturación para que recepción o contabilidad registren cobros y saldos.",
+      "step3Preview": "Factura Generada -> Saldo Controlado"
+    }
+  },
+  "Pricing": {
+    "eyebrow": "Planes de Suscripción",
+    "heading": "Planes Claros para Clínicas Dentales en Crecimiento",
+    "description": "Elija el nivel que mejor se adapte al tamaño actual de su equipo y amplíe conforme crezca su clínica.",
+    "placeholderNotice": "Precios de referencia mostrados únicamente para demostración y planificación. La pasarela de pagos se integrará en producción.",
+    "monthly": "Mensual",
+    "annual": "Anual",
+    "annualTag": "Vista de Facturación Anual",
+    "perMonth": "/ mes",
+    "recommended": "Recomendado",
+    "getStarted": "Comenzar",
+    "comparisonTitle": "Comparación de Funciones por Plan",
+    "comparisonFeatureHeader": "Capacidad de la Plataforma",
+    "included": "Incluido",
+    "notIncluded": "No incluido",
+    "plans": {
+      "starter": {
+        "name": "Starter",
+        "description": "Para consultorios dentales pequeños.",
+        "features": [
+          "Hasta 6 cuentas de personal",
+          "Perfiles de pacientes y alertas médicas",
+          "Agenda de citas y cola de recepción",
+          "Control básico de facturas y cobros"
+        ]
+      },
+      "professional": {
+        "name": "Professional",
+        "description": "Para clínicas dentales en crecimiento.",
+        "features": [
+          "Hasta 25 cuentas de personal",
+          "Odontograma digital y planes de tratamiento",
+          "Recetas y notas clínicas estructuradas",
+          "Permisos completos por rol de equipo"
+        ]
+      },
+      "enterprise": {
+        "name": "Enterprise",
+        "description": "Para organizaciones dentales amplias o grupos multi-sede.",
+        "features": [
+          "Hasta 100 cuentas de personal por clínica",
+          "Cambio entre múltiples sedes de clínica",
+          "Supervisión centralizada multi-sede",
+          "Suite clínica, contable y operativa completa"
+        ]
+      }
+    },
+    "comparisonRows": {
+      "patientProfiles": "Gestión y Perfiles de Pacientes",
+      "appointmentsQueue": "Agenda de Citas y Cola de Espera",
+      "dentalChart": "Odontograma Digital",
+      "treatmentPlansRx": "Planes de Tratamiento y Recetas",
+      "billingInvoices": "Facturación, Facturas y Cobros",
+      "rolePermissions": "Acceso del Personal por Roles",
+      "multiLocation": "Cambio entre Múltiples Sedes"
+    }
+  },
+  "Faq": {
+    "eyebrow": "Preguntas Frecuentes",
+    "heading": "Respuestas para Dueños y Equipos de Clínicas Dentales",
+    "description": "Todo lo que necesita saber sobre el registro de su clínica, invitación de personal y espacios de trabajo.",
+    "items": {
+      "what-is-platform": {
+        "question": "¿Qué es esta plataforma de gestión dental?",
+        "answer": "Es una plataforma SaaS multi-clínica que unifica perfiles de pacientes, agenda de citas, odontograma digital, planes de tratamiento, recetas, facturación y gestión de personal por roles en una sola aplicación web."
+      },
+      "multiple-clinics": {
+        "question": "¿Pueden usar la plataforma varias clínicas dentales?",
+        "answer": "Sí. Cada clínica suscrita recibe su propio espacio de trabajo independiente. Las clínicas nunca comparten listas de pacientes, agendas ni registros financieros con otras clínicas."
+      },
+      "manage-staff": {
+        "question": "¿Cada clínica puede administrar su propio personal?",
+        "answer": "Sí. Los Administradores de Clínica pueden invitar dentistas, recepcionistas, asistentes dentales, contadores u otros administradores, editar perfiles y activar o desactivar cuentas."
+      },
+      "appointments-records": {
+        "question": "¿Puedo gestionar citas y expedientes de pacientes?",
+        "answer": "Sí. Recepción y el equipo clínico pueden registrar pacientes, programar citas por consultorio y odontólogo, controlar llegadas y mantener odontogramas y notas clínicas."
+      },
+      "how-subscription-works": {
+        "question": "¿Cómo funciona la suscripción?",
+        "answer": "Cada clínica selecciona un plan (Starter, Professional o Enterprise) durante su registro. El plan define la capacidad de personal y funciones multi-sede."
+      },
+      "upgrade-subscription": {
+        "question": "¿Puedo actualizar mi plan de suscripción?",
+        "answer": "Sí. A medida que su clínica incorpore más consultorios, personal o nuevas sedes, el plan de suscripción puede ampliarse sin migrar sus registros existentes."
+      },
+      "how-to-register": {
+        "question": "¿Cómo registro mi clínica?",
+        "answer": "Haga clic en Comenzar o Comenzar Ahora para abrir el registro de clínica, ingrese los datos de su clínica y propietario, elija un plan y acceda al panel de Clinic Admin."
+      },
+      "role-permissions": {
+        "question": "¿Los distintos miembros del personal pueden tener permisos diferentes?",
+        "answer": "Sí. La plataforma aplica control de acceso centralizado por roles para Clinic Admin, Dentist, Receptionist, Dental Assistant y Accountant, mostrando a cada integrante solo las herramientas de su labor."
+      }
+    }
+  },
+  "FinalCta": {
+    "heading": "¿Listo para Simplificar Su Clínica Dental?",
+    "description": "Unifique la operación de su clínica con una plataforma de gestión dental conectada.",
+    "cta": "Comience Hoy Mismo",
+    "secondary": "Iniciar Sesión"
+  },
+  "SaasFooter": {
+    "description": "Plataforma SaaS multi-clínica diseñada para ayudar a clínicas dentales independientes a coordinar pacientes, agenda, historial clínico y facturación.",
+    "productHeading": "Plataforma",
+    "resourcesHeading": "Acceso y Legal",
+    "contactHeading": "Contacto",
+    "productOverview": "Visión del producto",
+    "features": "Funciones",
+    "solutions": "Soluciones",
+    "pricing": "Precios",
+    "about": "Acerca de",
+    "contact": "Contacto",
+    "login": "Iniciar Sesión",
+    "registerClinic": "Registrar Clínica",
+    "privacyPolicy": "Política de Privacidad",
+    "termsConditions": "Términos y Condiciones",
+    "contactEmail": "support@dentora-platform.example",
+    "contactNote": "Para consultas sobre incorporación de clínicas, escríbanos por correo o inicie directamente el registro de su clínica.",
+    "copyright": "© {year} Dentora Plataforma de Gestión Dental. Todos los derechos reservados."
+  },
+  "SaasLegal": {
+    "subtitle": "Plataforma Dentora — Aviso Informativo",
+    "privacyTitle": "Política de Privacidad",
+    "privacyBody1": "Dentora está diseñada en torno a espacios de clínica independientes. Los registros de pacientes, fichas clínicas y facturación pertenecen exclusivamente al espacio de cada clínica.",
+    "privacyBody2": "En el entorno actual de vista previa frontend, los registros de demostración y sesiones simuladas se almacenan únicamente en su navegador para evaluación.",
+    "termsTitle": "Términos y Condiciones",
+    "termsBody1": "Los niveles de suscripción, precios de referencia y vistas previas ilustrativas se muestran para demostrar los flujos de la plataforma antes de la integración real de backend y pagos.",
+    "termsBody2": "Las funciones de documentación clínica apoyan el flujo de trabajo de la clínica y no sustituyen el criterio clínico profesional.",
+    "close": "Cerrar"
+  },
+  "System": {
+    "loading": "Cargando Plataforma Dentora...",
+    "errorEyebrow": "Algo Salió Mal",
+    "errorTitle": "No se pudo cargar esta página",
+    "errorDescription": "Ocurrió un error inesperado al mostrar la página. Por favor intente nuevamente o regrese al inicio.",
+    "tryAgain": "Intentar de Nuevo",
+    "returnHome": "Volver al Inicio",
+    "notFoundEyebrow": "Error 404",
+    "notFoundTitle": "Página No Encontrada",
+    "notFoundDescription": "No se encontró la página solicitada. Regrese al inicio para explorar la plataforma o iniciar sesión en su clínica.",
+    "backHome": "Volver al Inicio"
+  }
+}
