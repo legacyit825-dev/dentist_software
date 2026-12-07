@@ -1,4 +1,7 @@
+"use client"
+
 import { cn } from "cn"
+import { useTranslations } from "next-intl"
 
 interface ClinicLogoProps {
   variant?: "default" | "light"
@@ -6,6 +9,7 @@ interface ClinicLogoProps {
 }
 
 export function ClinicLogo({ variant = "default", className }: ClinicLogoProps) {
+  const t = useTranslations("Brand")
   const isLight = variant === "light"
 
   return (
@@ -39,7 +43,7 @@ export function ClinicLogo({ variant = "default", className }: ClinicLogoProps) 
             isLight ? "text-white" : "text-[#16324F]"
           )}
         >
-          Harborview
+          {t("shortName")}
         </span>
         <span
           className={cn(
@@ -47,7 +51,7 @@ export function ClinicLogo({ variant = "default", className }: ClinicLogoProps) 
             isLight ? "text-white/75" : "text-[#64748B]"
           )}
         >
-          Dental Clinic
+          {t("subtitle")}
         </span>
       </span>
     </span>

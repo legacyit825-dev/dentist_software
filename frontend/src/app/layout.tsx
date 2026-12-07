@@ -1,28 +1,45 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
+import { NextIntlClientProvider } from "next-intl"
+import { getLocale, getMessages, getTranslations } from "next-intl/server"
 
+import { AuthProvider } from "@/providers/AuthProvider"
 import { QueryProvider } from "@/providers/QueryProvider"
 
 import "./globals.css"
 
-export const metadata: Metadata = {
-  title: {
-    default: "Harborview Dental Clinic | Quality Dental Care",
-    template: "%s | Harborview Dental Clinic",
-  },
-  description:
-    "Harborview Dental Clinic provides comprehensive, patient-centered general, cosmetic, restorative, and orthodontic dental care.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata")
+  return {
+    title: {
+      default: t("titleDefault"),
+      template: t("titleTemplate"),
+    },
+    description: t("layoutDescription"),
+    openGraph: {
+      title: t("titleDefault"),
+      description: t("layoutDescription"),
+      type: "website",
+    },
+  }
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: ReactNode
 }>) {
+  const locale = await getLocale()
+  const messages = await getMessages()
+
   return (
-    <html lang="en">
+    <html lang={locale}>
       <body>
-        <QueryProvider>{children}</QueryProvider>
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          <QueryProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </QueryProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   )
