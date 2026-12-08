@@ -1,5 +1,7 @@
 import type {
   AppointmentRecord,
+  AuthAccountRecord,
+  ClinicMembership,
   ClinicWorkspace,
   DentalRecordEntry,
   InvoiceRecord,
@@ -8,13 +10,15 @@ import type {
   StaffInvitation,
   StaffMember,
   SubscriptionPlan,
+  TreatmentCatalogItem,
+  TreatmentPlanRecord,
   UserAccount,
 } from "@/types/saas"
 
 /**
  * SIMULATED FRONTEND DEMO DATA ONLY.
- * All credentials, clinic workspaces, patients, appointments, and invoices below
- * are synthetic placeholders for frontend development without a backend API.
+ * All credentials, clinic workspaces, memberships, patients, appointments,
+ * and billing records below are synthetic placeholders until backend integration.
  */
 
 export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
@@ -28,7 +32,7 @@ export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     features: [
       "Up to 6 clinic staff accounts",
       "Patient directory & appointment calendar",
-      "Basic invoice tracking",
+      "Front-desk check-ins & invoice tracking",
     ],
   },
   {
@@ -40,7 +44,7 @@ export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     maxPatients: 10000,
     features: [
       "Up to 25 clinic staff accounts",
-      "Dental charts, clinical notes & prescriptions",
+      "Dental charts, treatment plans & prescriptions",
       "Role-based access & billing workflows",
     ],
   },
@@ -48,13 +52,13 @@ export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     id: "enterprise",
     name: "Enterprise",
     monthlyPriceUsd: 329,
-    description: "Multi-branch dental groups requiring unlimited scale and priority tools.",
+    description: "Multi-branch dental groups requiring unlimited scale and analytics.",
     maxStaff: 100,
     maxPatients: 50000,
     features: [
       "Up to 100 staff accounts per clinic",
       "Multi-clinic workspace switching",
-      "Advanced financial & operational reporting",
+      "Operational & financial analytics",
     ],
   },
 ]
@@ -71,6 +75,10 @@ export const MOCK_CLINICS: ClinicWorkspace[] = [
     planId: "professional",
     status: "ACTIVE",
     createdAt: "2025-02-14",
+    onboardingCompleted: true,
+    allowReceptionistBilling: true,
+    workingHours: "Mon - Fri, 08:00 AM - 06:00 PM",
+    timezone: "America/Los_Angeles",
   },
   {
     id: "clinic-oakridge",
@@ -83,154 +91,140 @@ export const MOCK_CLINICS: ClinicWorkspace[] = [
     planId: "enterprise",
     status: "ACTIVE",
     createdAt: "2025-06-08",
-  },
-  {
-    id: "clinic-bayview",
-    name: "Bayview Orthodontics",
-    slug: "bayview-ortho",
-    city: "Tacoma, WA",
-    address: "112 Bayview Boulevard, Suite 104, Tacoma, WA 98402",
-    phone: "(555) 712-4490",
-    email: "hello@bayviewortho.demo",
-    planId: "starter",
-    status: "TRIAL",
-    createdAt: "2026-11-19",
+    onboardingCompleted: true,
+    allowReceptionistBilling: true,
+    workingHours: "Mon - Sat, 08:30 AM - 05:30 PM",
+    timezone: "America/Los_Angeles",
   },
 ]
 
 export const MOCK_USERS: UserAccount[] = [
   {
-    id: "user-super-admin",
-    fullName: "Claire Henderson",
-    email: "superadmin@dentalops.demo",
-    demoPassword: "DemoPassword123!",
-    platformRole: "SUPER_ADMIN",
-    memberships: [],
-    isActive: true,
-  },
-  {
     id: "user-clinic-admin",
     fullName: "Dr. Elena Martinez",
     email: "admin@harborview.demo",
     demoPassword: "DemoPassword123!",
-    memberships: [
-      {
-        clinicId: "clinic-harborview",
-        role: "CLINIC_ADMIN",
-        isActive: true,
-        title: "Clinic Director",
-      },
-      {
-        clinicId: "clinic-oakridge",
-        role: "CLINIC_ADMIN",
-        isActive: true,
-        title: "Managing Partner",
-      },
-    ],
     isActive: true,
+    createdAt: "2025-02-14",
   },
   {
     id: "user-dentist",
     fullName: "Dr. Daniel Patel",
     email: "dentist@harborview.demo",
     demoPassword: "DemoPassword123!",
-    memberships: [
-      {
-        clinicId: "clinic-harborview",
-        role: "DENTIST",
-        isActive: true,
-        title: "Restorative & Implant Dentist",
-      },
-      {
-        clinicId: "clinic-oakridge",
-        role: "DENTIST",
-        isActive: true,
-        title: "Visiting Endodontist",
-      },
-    ],
     isActive: true,
+    createdAt: "2025-03-01",
   },
   {
     id: "user-receptionist",
     fullName: "Sofia Alvarez",
     email: "reception@harborview.demo",
     demoPassword: "DemoPassword123!",
-    memberships: [
-      {
-        clinicId: "clinic-harborview",
-        role: "RECEPTIONIST",
-        isActive: true,
-        title: "Front Desk Coordinator",
-      },
-    ],
     isActive: true,
+    createdAt: "2025-04-10",
+  },
+]
+
+export const MOCK_AUTH_ACCOUNTS: AuthAccountRecord[] = [
+  {
+    id: "auth-1",
+    userId: "user-clinic-admin",
+    provider: "credentials",
+    providerAccountId: "admin@harborview.demo",
+    email: "admin@harborview.demo",
+    createdAt: "2025-02-14",
   },
   {
-    id: "user-assistant",
-    fullName: "Liam O'Connor",
-    email: "assistant@harborview.demo",
-    demoPassword: "DemoPassword123!",
-    memberships: [
-      {
-        clinicId: "clinic-harborview",
-        role: "DENTAL_ASSISTANT",
-        isActive: true,
-        title: "Lead Dental Assistant",
-      },
-    ],
-    isActive: true,
+    id: "auth-2",
+    userId: "user-clinic-admin",
+    provider: "google",
+    providerAccountId: "google-sub-elena-martinez",
+    email: "admin@harborview.demo",
+    createdAt: "2025-02-14",
   },
   {
-    id: "user-accountant",
-    fullName: "Nadia Brooks",
-    email: "billing@harborview.demo",
-    demoPassword: "DemoPassword123!",
-    memberships: [
-      {
-        clinicId: "clinic-harborview",
-        role: "ACCOUNTANT",
-        isActive: true,
-        title: "Clinic Billing Specialist",
-      },
-    ],
-    isActive: true,
+    id: "auth-3",
+    userId: "user-dentist",
+    provider: "credentials",
+    providerAccountId: "dentist@harborview.demo",
+    email: "dentist@harborview.demo",
+    createdAt: "2025-03-01",
   },
   {
-    id: "user-patient-harborview",
-    fullName: "Rachel Thompson",
-    email: "patient@harborview.demo",
-    demoPassword: "DemoPassword123!",
-    linkedPatientId: "pat-hv-1",
-    memberships: [
-      {
-        clinicId: "clinic-harborview",
-        role: "PATIENT",
-        isActive: true,
-        title: "Registered Patient",
-      },
-    ],
-    isActive: true,
+    id: "auth-4",
+    userId: "user-dentist",
+    provider: "google",
+    providerAccountId: "google-sub-daniel-patel",
+    email: "dentist@harborview.demo",
+    createdAt: "2025-03-01",
   },
   {
-    id: "user-patient-oakridge",
-    fullName: "Evelyn Gallagher",
-    email: "patient@oakridge.demo",
-    demoPassword: "DemoPassword123!",
-    linkedPatientId: "pat-ok-1",
-    memberships: [
-      {
-        clinicId: "clinic-oakridge",
-        role: "PATIENT",
-        isActive: true,
-        title: "Registered Patient",
-      },
-    ],
+    id: "auth-5",
+    userId: "user-receptionist",
+    provider: "credentials",
+    providerAccountId: "reception@harborview.demo",
+    email: "reception@harborview.demo",
+    createdAt: "2025-04-10",
+  },
+  {
+    id: "auth-6",
+    userId: "user-receptionist",
+    provider: "google",
+    providerAccountId: "google-sub-sofia-alvarez",
+    email: "reception@harborview.demo",
+    createdAt: "2025-04-10",
+  },
+]
+
+export const MOCK_CLINIC_MEMBERSHIPS: ClinicMembership[] = [
+  {
+    id: "mem-1",
+    userId: "user-clinic-admin",
+    clinicId: "clinic-harborview",
+    role: "CLINIC_ADMIN",
     isActive: true,
+    title: "Clinic Director",
+    joinedAt: "2025-02-14",
+  },
+  {
+    id: "mem-2",
+    userId: "user-clinic-admin",
+    clinicId: "clinic-oakridge",
+    role: "CLINIC_ADMIN",
+    isActive: true,
+    title: "Managing Partner",
+    joinedAt: "2025-06-08",
+  },
+  {
+    id: "mem-3",
+    userId: "user-dentist",
+    clinicId: "clinic-harborview",
+    role: "DENTIST",
+    isActive: true,
+    title: "Restorative & Implant Dentist",
+    joinedAt: "2025-03-01",
+  },
+  {
+    id: "mem-4",
+    userId: "user-dentist",
+    clinicId: "clinic-oakridge",
+    role: "DENTIST",
+    isActive: true,
+    title: "Visiting Endodontist",
+    joinedAt: "2025-06-15",
+  },
+  {
+    id: "mem-5",
+    userId: "user-receptionist",
+    clinicId: "clinic-harborview",
+    role: "RECEPTIONIST",
+    isActive: true,
+    title: "Front Desk Coordinator",
+    joinedAt: "2025-04-10",
   },
 ]
 
 export const MOCK_STAFF: StaffMember[] = [
-  // Clinic 1: Harborview Dental Clinic
   {
     id: "staff-hv-1",
     clinicId: "clinic-harborview",
@@ -265,30 +259,6 @@ export const MOCK_STAFF: StaffMember[] = [
     joinedAt: "2025-04-10",
   },
   {
-    id: "staff-hv-4",
-    clinicId: "clinic-harborview",
-    fullName: "Liam O'Connor",
-    email: "assistant@harborview.demo",
-    phone: "(555) 234-8914",
-    role: "DENTAL_ASSISTANT",
-    title: "Lead Dental Assistant",
-    isActive: true,
-    joinedAt: "2025-05-19",
-  },
-  {
-    id: "staff-hv-5",
-    clinicId: "clinic-harborview",
-    fullName: "Nadia Brooks",
-    email: "billing@harborview.demo",
-    phone: "(555) 234-8915",
-    role: "ACCOUNTANT",
-    title: "Clinic Billing Specialist",
-    isActive: true,
-    joinedAt: "2025-07-02",
-  },
-
-  // Clinic 2: Oakridge Family Dentistry
-  {
     id: "staff-ok-1",
     clinicId: "clinic-oakridge",
     fullName: "Dr. Elena Martinez",
@@ -321,17 +291,6 @@ export const MOCK_STAFF: StaffMember[] = [
     isActive: true,
     joinedAt: "2025-08-11",
   },
-  {
-    id: "staff-ok-4",
-    clinicId: "clinic-oakridge",
-    fullName: "Carlos Rivera",
-    email: "carlos.rivera@oakridgefamily.demo",
-    phone: "(555) 489-3324",
-    role: "ACCOUNTANT",
-    title: "Finance Coordinator",
-    isActive: false,
-    joinedAt: "2025-09-05",
-  },
 ]
 
 export const MOCK_INVITATIONS: StaffInvitation[] = [
@@ -346,23 +305,40 @@ export const MOCK_INVITATIONS: StaffInvitation[] = [
     status: "PENDING",
     invitedBy: "Dr. Elena Martinez",
     createdAt: "2026-12-03",
+    lastSentAt: "2026-12-03",
+    sentCount: 1,
+  },
+  {
+    id: "inv-hv-2",
+    clinicId: "clinic-harborview",
+    email: "jordan.lee@harborview.demo",
+    fullName: "Jordan Lee",
+    role: "RECEPTIONIST",
+    title: "Patient Care Coordinator",
+    token: "INV-HV-DESK-2026",
+    status: "PENDING",
+    invitedBy: "Dr. Elena Martinez",
+    createdAt: "2026-12-05",
+    lastSentAt: "2026-12-05",
+    sentCount: 1,
   },
   {
     id: "inv-ok-1",
     clinicId: "clinic-oakridge",
     email: "hannah.park@oakridgefamily.demo",
     fullName: "Hannah Park",
-    role: "DENTAL_ASSISTANT",
-    title: "Clinical Dental Assistant",
-    token: "INV-OK-ASSIST-2026",
+    role: "RECEPTIONIST",
+    title: "Front Desk Specialist",
+    token: "INV-OK-DESK-2026",
     status: "PENDING",
     invitedBy: "Dr. Elena Martinez",
     createdAt: "2026-12-04",
+    lastSentAt: "2026-12-04",
+    sentCount: 1,
   },
 ]
 
 export const MOCK_PATIENTS: PatientRecord[] = [
-  // Harborview Patients
   {
     id: "pat-hv-1",
     clinicId: "clinic-harborview",
@@ -373,6 +349,8 @@ export const MOCK_PATIENTS: PatientRecord[] = [
     dateOfBirth: "1989-04-18",
     lastVisit: "2026-11-28",
     assignedDentist: "Dr. Elena Martinez",
+    medicalHistory: "No known drug allergies. Mild seasonal allergies.",
+    dentalHistory: "Routine prophylaxis every 6 months; composite filling #14 (2023).",
     status: "ACTIVE",
   },
   {
@@ -385,6 +363,8 @@ export const MOCK_PATIENTS: PatientRecord[] = [
     dateOfBirth: "1982-09-03",
     lastVisit: "2026-12-02",
     assignedDentist: "Dr. Daniel Patel",
+    medicalHistory: "Controlled hypertension (Lisinopril 10mg). NKDA.",
+    dentalHistory: "Root canal therapy #19 completed; awaiting ceramic crown placement.",
     status: "FOLLOW_UP",
   },
   {
@@ -397,6 +377,8 @@ export const MOCK_PATIENTS: PatientRecord[] = [
     dateOfBirth: "1994-01-25",
     lastVisit: "2026-11-19",
     assignedDentist: "Dr. Elena Martinez",
+    medicalHistory: "No systemic conditions or medication allergies reported.",
+    dentalHistory: "Mild crowding anterior mandible; clear aligner consultation active.",
     status: "ACTIVE",
   },
   {
@@ -409,10 +391,10 @@ export const MOCK_PATIENTS: PatientRecord[] = [
     dateOfBirth: "1975-06-11",
     lastVisit: "2026-10-30",
     assignedDentist: "Dr. Daniel Patel",
+    medicalHistory: "Penicillin allergy noted. Low-dose aspirin daily.",
+    dentalHistory: "Single-tooth implant #30 placed 2026-08; abutment torque verified.",
     status: "FOLLOW_UP",
   },
-
-  // Oakridge Patients (completely separate clinic dataset)
   {
     id: "pat-ok-1",
     clinicId: "clinic-oakridge",
@@ -423,6 +405,8 @@ export const MOCK_PATIENTS: PatientRecord[] = [
     dateOfBirth: "1991-07-14",
     lastVisit: "2026-12-01",
     assignedDentist: "Dr. Daniel Patel",
+    medicalHistory: "NKDA. Reports mild cold sensitivity lower left quadrant.",
+    dentalHistory: "Endodontic evaluation #18 completed; CBCT scan on file.",
     status: "ACTIVE",
   },
   {
@@ -435,6 +419,8 @@ export const MOCK_PATIENTS: PatientRecord[] = [
     dateOfBirth: "1986-11-29",
     lastVisit: "2026-11-24",
     assignedDentist: "Dr. Daniel Patel",
+    medicalHistory: "No contraindications to local anesthesia.",
+    dentalHistory: "Core build-up #30 and provisional crown delivered.",
     status: "FOLLOW_UP",
   },
   {
@@ -447,12 +433,13 @@ export const MOCK_PATIENTS: PatientRecord[] = [
     dateOfBirth: "1998-03-08",
     lastVisit: "2026-11-15",
     assignedDentist: "Dr. Elena Martinez",
+    medicalHistory: "No medical alerts.",
+    dentalHistory: "Bitewing radiographs clean; regular preventive recall.",
     status: "ACTIVE",
   },
 ]
 
 export const MOCK_APPOINTMENTS: AppointmentRecord[] = [
-  // Harborview Appointments
   {
     id: "appt-hv-1",
     clinicId: "clinic-harborview",
@@ -464,6 +451,7 @@ export const MOCK_APPOINTMENTS: AppointmentRecord[] = [
     time: "09:30 AM",
     room: "Suite 1",
     status: "CHECKED_IN",
+    checkedInAt: "09:22 AM",
   },
   {
     id: "appt-hv-2",
@@ -476,6 +464,7 @@ export const MOCK_APPOINTMENTS: AppointmentRecord[] = [
     time: "10:45 AM",
     room: "Suite 2",
     status: "IN_CHAIR",
+    checkedInAt: "10:36 AM",
   },
   {
     id: "appt-hv-3",
@@ -501,8 +490,6 @@ export const MOCK_APPOINTMENTS: AppointmentRecord[] = [
     room: "Suite 3",
     status: "SCHEDULED",
   },
-
-  // Oakridge Appointments
   {
     id: "appt-ok-1",
     clinicId: "clinic-oakridge",
@@ -514,6 +501,7 @@ export const MOCK_APPOINTMENTS: AppointmentRecord[] = [
     time: "10:00 AM",
     room: "Room A",
     status: "CHECKED_IN",
+    checkedInAt: "09:50 AM",
   },
   {
     id: "appt-ok-2",
@@ -538,6 +526,7 @@ export const MOCK_APPOINTMENTS: AppointmentRecord[] = [
     time: "09:00 AM",
     room: "Room A",
     status: "COMPLETED",
+    checkedInAt: "08:52 AM",
   },
 ]
 
@@ -553,7 +542,6 @@ export const MOCK_CLINICAL_RECORDS: DentalRecordEntry[] = [
     clinicalNote: "Patient reports zero pain on percussion. Ready for final ceramic crown.",
     dentistName: "Dr. Daniel Patel",
     recordedAt: "2026-12-02",
-    prepStatus: "CHART_UPDATED",
   },
   {
     id: "rec-hv-2",
@@ -566,7 +554,6 @@ export const MOCK_CLINICAL_RECORDS: DentalRecordEntry[] = [
     clinicalNote: "Bitewing X-rays clear. Recommend 6-month recall.",
     dentistName: "Dr. Elena Martinez",
     recordedAt: "2026-11-28",
-    prepStatus: "COMPLETED",
   },
   {
     id: "rec-ok-1",
@@ -579,7 +566,98 @@ export const MOCK_CLINICAL_RECORDS: DentalRecordEntry[] = [
     clinicalNote: "Chairside digital scan completed. Lab delivery scheduled next week.",
     dentistName: "Dr. Daniel Patel",
     recordedAt: "2026-11-24",
-    prepStatus: "PENDING_PREP",
+  },
+]
+
+export const MOCK_TREATMENT_CATALOG: TreatmentCatalogItem[] = [
+  {
+    id: "tx-hv-1",
+    clinicId: "clinic-harborview",
+    code: "D0150",
+    name: "Comprehensive Oral Exam & Prophylaxis",
+    category: "Preventive",
+    defaultPriceUsd: 215,
+    durationMinutes: 45,
+    isActive: true,
+  },
+  {
+    id: "tx-hv-2",
+    clinicId: "clinic-harborview",
+    code: "D2740",
+    name: "All-Ceramic Crown Placement",
+    category: "Restorative",
+    defaultPriceUsd: 1240,
+    durationMinutes: 60,
+    isActive: true,
+  },
+  {
+    id: "tx-hv-3",
+    clinicId: "clinic-harborview",
+    code: "D3330",
+    name: "Molar Endodontic Therapy",
+    category: "Endodontics",
+    defaultPriceUsd: 980,
+    durationMinutes: 90,
+    isActive: true,
+  },
+  {
+    id: "tx-ok-1",
+    clinicId: "clinic-oakridge",
+    code: "D0120",
+    name: "Periodic Exam & Digital Bitewings",
+    category: "Preventive",
+    defaultPriceUsd: 185,
+    durationMinutes: 40,
+    isActive: true,
+  },
+  {
+    id: "tx-ok-2",
+    clinicId: "clinic-oakridge",
+    code: "D2740",
+    name: "Porcelain Crown & Core Build-Up",
+    category: "Restorative",
+    defaultPriceUsd: 1180,
+    durationMinutes: 75,
+    isActive: true,
+  },
+]
+
+export const MOCK_TREATMENT_PLANS: TreatmentPlanRecord[] = [
+  {
+    id: "tp-hv-1",
+    clinicId: "clinic-harborview",
+    patientId: "pat-hv-2",
+    patientName: "Marcus Bennett",
+    dentistName: "Dr. Daniel Patel",
+    title: "Posterior Molar Restoration #19",
+    proceduresSummary: "Phase 1: Core build-up & scan (Done) -> Phase 2: Ceramic crown delivery",
+    estimatedCostUsd: 1240,
+    status: "IN_PROGRESS",
+    createdAt: "2026-12-02",
+  },
+  {
+    id: "tp-hv-2",
+    clinicId: "clinic-harborview",
+    patientId: "pat-hv-4",
+    patientName: "David Kowalski",
+    dentistName: "Dr. Daniel Patel",
+    title: "Implant Prosthetic Restoration #30",
+    proceduresSummary: "Custom titanium abutment seating + zirconia crown occlusion check",
+    estimatedCostUsd: 1650,
+    status: "PROPOSED",
+    createdAt: "2026-11-30",
+  },
+  {
+    id: "tp-ok-1",
+    clinicId: "clinic-oakridge",
+    patientId: "pat-ok-2",
+    patientName: "Samuel Osei",
+    dentistName: "Dr. Daniel Patel",
+    title: "Fractured Cusp Rehabilitation #30",
+    proceduresSummary: "Provisional crown evaluation -> Final ceramic crown cementation",
+    estimatedCostUsd: 980,
+    status: "IN_PROGRESS",
+    createdAt: "2026-11-24",
   },
 ]
 
@@ -620,7 +698,6 @@ export const MOCK_PRESCRIPTIONS: PrescriptionRecord[] = [
 ]
 
 export const MOCK_INVOICES: InvoiceRecord[] = [
-  // Harborview Invoices
   {
     id: "inv-bill-hv-1",
     clinicId: "clinic-harborview",
@@ -654,8 +731,6 @@ export const MOCK_INVOICES: InvoiceRecord[] = [
     dueDate: "2026-11-20",
     status: "OVERDUE",
   },
-
-  // Oakridge Invoices
   {
     id: "inv-bill-ok-1",
     clinicId: "clinic-oakridge",

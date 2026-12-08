@@ -1,35 +1,30 @@
-export type UserRole =
-  | "SUPER_ADMIN"
-  | "CLINIC_ADMIN"
-  | "DENTIST"
-  | "RECEPTIONIST"
-  | "DENTAL_ASSISTANT"
-  | "ACCOUNTANT"
-  | "PATIENT"
+export type UserRole = "CLINIC_ADMIN" | "DENTIST" | "RECEPTIONIST"
 
-export type ClinicStaffRole = Exclude<UserRole, "SUPER_ADMIN" | "PATIENT">
+export type StaffInviteRole = Exclude<UserRole, "CLINIC_ADMIN">
 
-export type LoginPortalScope = "platform" | "clinic" | "patient"
+export type AuthProviderType = "credentials" | "google"
 
 export type Permission =
-  | "platform:view_overview"
-  | "platform:manage_clinics"
   | "clinic:view_overview"
   | "clinic:manage_staff"
   | "clinic:manage_settings"
+  | "clinic:manage_subscription"
+  | "clinic:view_reports"
   | "patients:read"
   | "patients:write"
   | "appointments:read"
   | "appointments:write"
+  | "checkins:manage"
+  | "treatments:read"
+  | "treatments:manage"
   | "clinical:read"
   | "clinical:write"
+  | "treatment_plans:read"
+  | "treatment_plans:write"
   | "prescriptions:read"
   | "prescriptions:write"
   | "billing:read"
   | "billing:write"
-  | "portal:view_appointments"
-  | "portal:view_records"
-  | "portal:view_billing"
 
 export type SubscriptionPlanId = "starter" | "professional" | "enterprise"
 
@@ -43,6 +38,24 @@ export interface SubscriptionPlan {
   features: string[]
 }
 
+export interface RoleDefinition {
+  id: UserRole
+  name: UserRole
+  label: string
+  description: string
+}
+
+export interface PermissionDefinition {
+  id: Permission
+  label: string
+  description: string
+}
+
+export interface RolePermissionMapping {
+  role: UserRole
+  permission: Permission
+}
+
 export interface ClinicWorkspace {
   id: string
   name: string
@@ -52,43 +65,94 @@ export interface ClinicWorkspace {
   phone: string
   email: string
   planId: SubscriptionPlanId
-  status: "ACTIVE" | "TRIAL" | "SUSPENDED"
+  status: "ACTIVE" | "TRIAL"
   createdAt: string
+  onboardingCompleted: boolean
+  allowReceptionistBilling: boolean
+  workingHours: string
+  timezone: string
 }
 
 export interface ClinicMembership {
+  id: string
+  userId: string
   clinicId: string
-  role: Exclude<UserRole, "SUPER_ADMIN">
+  role: UserRole
   isActive: boolean
   title: string
+  joinedAt: string
 }
 
 export interface UserAccount {
   id: string
   fullName: string
   email: string
-  /**
-   * Demo-only password string for simulated frontend login.
-   * Never store or compare plaintext passwords on the client in production.
-   */
   demoPassword: string
-  platformRole?: "SUPER_ADMIN"
-  linkedPatientId?: string
-  memberships: ClinicMembership[]
   isActive: boolean
+  createdAt: string
+}
+
+export interface AuthAccountRecord {
+  id: string
+  userId: string
+  provider: AuthProviderType
+  providerAccountId: string
+  email: string
+  createdAt: string
+}
+
+export interface SessionRecord {
+  sessionToken: string
+  userId: string
+  activeClinicId: string | null
+  activeRole: UserRole
+  rememberMe: boolean
+  createdAt: string
+  expiresAt: string
+}
+
+export interface BackendClinicLite {
+  id: number
+  slug: string
+  name: string
+}
+
+export interface BackendRoleLite {
+  id: number
+  slug: string
+  name: string
+}
+
+export interface BackendUserDto {
+  id: number
+  email: string
+  name: string
+  slug: string
+  clinic: BackendClinicLite | null
+  role: BackendRoleLite | null
+  phone: string
+  specialization: string
+  license_number: string
+  is_active: boolean
+  is_staff: boolean
 }
 
 export interface AuthSession {
   userId: string
   fullName: string
   email: string
-  platformRole?: "SUPER_ADMIN"
-  linkedPatientId?: string
+  slug: string
+  phone: string
+  specialization: string
+  licenseNumber: string
+  isActive: boolean
+  isStaff: boolean
+  provider: AuthProviderType
   memberships: ClinicMembership[]
   activeClinicId: string | null
-  activeRole: UserRole
-  rememberMe: boolean
-  isSimulated: true
+  activeRole: UserRole | null
+  backendRole: BackendRoleLite | null
+  clinic: ClinicWorkspace | null
 }
 
 export interface StaffMember {
@@ -97,7 +161,7 @@ export interface StaffMember {
   fullName: string
   email: string
   phone: string
-  role: ClinicStaffRole
+  role: UserRole
   title: string
   isActive: boolean
   joinedAt: string
@@ -108,12 +172,14 @@ export interface StaffInvitation {
   clinicId: string
   email: string
   fullName: string
-  role: ClinicStaffRole
+  role: StaffInviteRole
   title: string
   token: string
-  status: "PENDING" | "ACCEPTED"
+  status: "PENDING" | "ACCEPTED" | "REVOKED"
   invitedBy: string
   createdAt: string
+  lastSentAt: string
+  sentCount: number
 }
 
 export interface PatientRecord {
@@ -126,6 +192,8 @@ export interface PatientRecord {
   dateOfBirth: string
   lastVisit: string
   assignedDentist: string
+  medicalHistory: string
+  dentalHistory: string
   status: "ACTIVE" | "FOLLOW_UP"
 }
 
@@ -147,6 +215,7 @@ export interface AppointmentRecord {
   time: string
   room: string
   status: AppointmentStatus
+  checkedInAt?: string
 }
 
 export interface DentalRecordEntry {
@@ -160,7 +229,32 @@ export interface DentalRecordEntry {
   clinicalNote: string
   dentistName: string
   recordedAt: string
-  prepStatus: "PENDING_PREP" | "CHART_UPDATED" | "COMPLETED"
+}
+
+export interface TreatmentCatalogItem {
+  id: string
+  clinicId: string
+  code: string
+  name: string
+  category: string
+  defaultPriceUsd: number
+  durationMinutes: number
+  isActive: boolean
+}
+
+export type TreatmentPlanStatus = "PROPOSED" | "IN_PROGRESS" | "COMPLETED"
+
+export interface TreatmentPlanRecord {
+  id: string
+  clinicId: string
+  patientId: string
+  patientName: string
+  dentistName: string
+  title: string
+  proceduresSummary: string
+  estimatedCostUsd: number
+  status: TreatmentPlanStatus
+  createdAt: string
 }
 
 export interface PrescriptionRecord {
@@ -191,11 +285,13 @@ export interface InvoiceRecord {
 
 export interface ClinicRegistrationPayload {
   clinicName: string
+  clinicEmail: string
+  clinicPhone: string
+  clinicAddress: string
   ownerName: string
-  email: string
-  phone: string
-  address: string
-  password: string
+  ownerEmail: string
+  password?: string
+  authProvider: AuthProviderType
   planId: SubscriptionPlanId
 }
 

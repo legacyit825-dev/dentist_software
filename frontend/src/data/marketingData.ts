@@ -21,8 +21,6 @@ export type TeamRoleTabId =
   | "clinic-admin"
   | "dentist"
   | "receptionist"
-  | "dental-assistant"
-  | "accountant"
 
 export type FaqItemId =
   | "what-is-platform"
@@ -67,8 +65,6 @@ export const TEAM_ROLE_IDS: TeamRoleTabId[] = [
   "clinic-admin",
   "dentist",
   "receptionist",
-  "dental-assistant",
-  "accountant",
 ]
 
 export const MULTI_TENANT_PILLAR_IDS = [

@@ -30,6 +30,11 @@
     "about": "Acerca de",
     "login": "Iniciar Sesión",
     "getStarted": "Comenzar",
+    "openDashboard": "Panel",
+    "signedInAs": "Sesión iniciada como",
+    "clinicWorkspace": "Clínica Activa",
+    "profileMenuAria": "Abrir menú de perfil de usuario",
+    "signOut": "Cerrar Sesión",
     "openMenu": "Abrir menú de navegación",
     "closeMenu": "Cerrar menú de navegación"
   },
@@ -128,8 +133,8 @@
         "row1Value": "Detalle de procedimientos, fecha de vencimiento y paciente",
         "row2Label": "Estado de Pago",
         "row2Value": "Seguimiento Pagada, Pendiente o Vencida con saldo calculado",
-        "row3Label": "Vista Contable",
-        "row3Value": "Espacio exclusivo para Contabilidad sin exponer notas clínicas"
+        "row3Label": "Alcance por Rol",
+        "row3Value": "Acceso para Admin de Clínica y cobros para Recepción según permiso"
       },
       "staff-management": {
         "title": "Gestión de Personal",
@@ -138,7 +143,7 @@
         "row1Label": "Flujo de Invitación",
         "row1Value": "El Admin de Clínica invita personal con rol preasignado",
         "row2Label": "Asignación de Roles",
-        "row2Value": "Dentista, Recepcionista, Asistente Dental, Contador, Admin",
+        "row2Value": "Admin de Clínica, Dentista y Recepcionista",
         "row3Label": "Ciclo de Cuenta",
         "row3Value": "Active o desactive el acceso del personal dentro de su clínica"
       },
@@ -201,7 +206,7 @@
         "title": "Administradores de Clínica",
         "description": "Gestione la configuración de la clínica, el personal, los servicios y las operaciones.",
         "highlights": [
-          "Invite dentistas, recepcionistas, asistentes y contadores",
+          "Invite dentistas y recepcionistas al espacio de su clínica",
           "Asigne roles de clínica y active o desactive cuentas de personal",
           "Supervise citas, pacientes, facturación y configuración operativa"
         ],
@@ -240,36 +245,6 @@
         "previewStat1Value": "Registro y Estado en Sala",
         "previewStat2Label": "Programación",
         "previewStat2Value": "Agendar y Reprogramar"
-      },
-      "dental-assistant": {
-        "roleBadge": "DENTAL_ASSISTANT",
-        "title": "Asistentes Dentales",
-        "description": "Apoye los flujos clínicos y la preparación del paciente.",
-        "highlights": [
-          "Consulte la agenda del día y asignación de consultorios",
-          "Controle el estado de preparación previa a la atención",
-          "Colabore en la actualización de notas clínicas del sillón"
-        ],
-        "previewTitle": "Cola de Preparación Clínica",
-        "previewStat1Label": "Preparación",
-        "previewStat1Value": "Pendiente -> Lista -> Completa",
-        "previewStat2Label": "Apoyo en Sillón",
-        "previewStat2Value": "Actualización de Ficha"
-      },
-      "accountant": {
-        "roleBadge": "ACCOUNTANT",
-        "title": "Contadores",
-        "description": "Gestione facturas, cobros y reportes financieros.",
-        "highlights": [
-          "Supervise totales facturados, cobros y saldos vencidos",
-          "Registre pagos de facturas en el libro contable de la clínica",
-          "Enfoque financiero limpio sin saturación de fichas clínicas"
-        ],
-        "previewTitle": "Libro Financiero y Facturas",
-        "previewStat1Label": "Facturación",
-        "previewStat1Value": "Pagadas, Pendientes y Vencidas",
-        "previewStat2Label": "Conciliación",
-        "previewStat2Value": "Registro de Pagos"
       }
     }
   },
@@ -423,7 +398,7 @@
       },
       "role-permissions": {
         "question": "¿Los distintos miembros del personal pueden tener permisos diferentes?",
-        "answer": "Sí. La plataforma aplica control de acceso centralizado por roles para Clinic Admin, Dentist, Receptionist, Dental Assistant y Accountant, mostrando a cada integrante solo las herramientas de su labor."
+        "answer": "Sí. La plataforma aplica control de acceso centralizado por roles para Clinic Admin, Dentist y Receptionist, mostrando a cada integrante solo las herramientas de su labor."
       }
     }
   },

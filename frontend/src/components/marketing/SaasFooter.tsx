@@ -15,13 +15,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useAuth } from "@/providers/AuthProvider"
 
 type LegalDoc = "privacy" | "terms" | null
 
 export function SaasFooter() {
   const t = useTranslations("SaasFooter")
+  const tNav = useTranslations("SaasNav")
   const tBrand = useTranslations("SaasBrand")
   const tLegal = useTranslations("SaasLegal")
+  const { session, isHydrated } = useAuth()
   const [legalDoc, setLegalDoc] = useState<LegalDoc>(null)
 
   const currentYear = new Date().getFullYear()
@@ -97,12 +100,21 @@ export function SaasFooter() {
             </h3>
             <ul className="space-y-2.5 text-sm">
               <li>
-                <Link
-                  href="/login"
-                  className="text-white/75 transition-colors hover:text-[#DFF5F5]"
-                >
-                  {t("login")}
-                </Link>
+                {isHydrated && session ? (
+                  <Link
+                    href="/dashboard"
+                    className="text-white/75 transition-colors hover:text-[#DFF5F5]"
+                  >
+                    {tNav("openDashboard")}
+                  </Link>
+                ) : (
+                  <Link
+                    href="/login"
+                    className="text-white/75 transition-colors hover:text-[#DFF5F5]"
+                  >
+                    {t("login")}
+                  </Link>
+                )}
               </li>
               <li>
                 <Link

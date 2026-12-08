@@ -1,7 +1,10 @@
 import type {
-  ClinicStaffRole,
-  LoginPortalScope,
+  ClinicWorkspace,
   Permission,
+  PermissionDefinition,
+  RoleDefinition,
+  RolePermissionMapping,
+  StaffInviteRole,
   UserRole,
 } from "@/types/saas"
 
@@ -12,110 +15,97 @@ export interface RoleMetadata {
   description: string
   defaultRoute: string
   loginRoute: string
-  scope: "PLATFORM" | "CLINIC" | "PATIENT"
 }
 
+export const SUPPORTED_ROLES: UserRole[] = [
+  "CLINIC_ADMIN",
+  "DENTIST",
+  "RECEPTIONIST",
+]
+
+export const STAFF_INVITABLE_ROLES: StaffInviteRole[] = [
+  "DENTIST",
+  "RECEPTIONIST",
+]
+
 export const ROLE_METADATA: Record<UserRole, RoleMetadata> = {
-  SUPER_ADMIN: {
-    role: "SUPER_ADMIN",
-    label: "Platform Super Admin",
-    shortLabel: "Super Admin",
-    description:
-      "Oversees subscribed dental clinics, platform plans, and multi-tenant system metrics.",
-    defaultRoute: "/platform/dashboard",
-    loginRoute: "/platform-login",
-    scope: "PLATFORM",
-  },
   CLINIC_ADMIN: {
     role: "CLINIC_ADMIN",
     label: "Clinic Admin",
     shortLabel: "Clinic Admin",
     description:
-      "Manages clinic workspace operations, staff invitations, role assignments, and reports.",
+      "Full access to own clinic workspace: profile, staff invitations, treatments, billing, reports, settings, and subscription.",
     defaultRoute: "/dashboard",
-    loginRoute: "/clinic-login",
-    scope: "CLINIC",
+    loginRoute: "/login",
   },
   DENTIST: {
     role: "DENTIST",
     label: "Dentist",
     shortLabel: "Dentist",
     description:
-      "Conducts patient examinations, updates dental charts, clinical notes, and prescriptions.",
+      "Manages assigned patients, medical/dental histories, dental records, treatment plans, prescriptions, and chair appointments.",
     defaultRoute: "/dashboard",
-    loginRoute: "/clinic-login",
-    scope: "CLINIC",
+    loginRoute: "/login",
   },
   RECEPTIONIST: {
     role: "RECEPTIONIST",
     label: "Receptionist",
     shortLabel: "Receptionist",
     description:
-      "Coordinates patient intake, appointment scheduling, check-ins, and front-desk billing.",
+      "Registers patients, manages appointments and front-desk check-ins, and records payments when permitted by the clinic.",
     defaultRoute: "/dashboard",
-    loginRoute: "/clinic-login",
-    scope: "CLINIC",
-  },
-  DENTAL_ASSISTANT: {
-    role: "DENTAL_ASSISTANT",
-    label: "Dental Assistant",
-    shortLabel: "Dental Assistant",
-    description:
-      "Supports chairside readiness, patient preparation, and clinical chart assistance.",
-    defaultRoute: "/dashboard",
-    loginRoute: "/clinic-login",
-    scope: "CLINIC",
-  },
-  ACCOUNTANT: {
-    role: "ACCOUNTANT",
-    label: "Accountant",
-    shortLabel: "Accountant",
-    description:
-      "Tracks clinic invoices, patient payments, balances, and financial summaries.",
-    defaultRoute: "/dashboard",
-    loginRoute: "/clinic-login",
-    scope: "CLINIC",
-  },
-  PATIENT: {
-    role: "PATIENT",
-    label: "Patient Portal User",
-    shortLabel: "Patient",
-    description:
-      "Views personal upcoming appointments, treatment summaries, prescriptions, and invoices.",
-    defaultRoute: "/portal",
-    loginRoute: "/portal-login",
-    scope: "PATIENT",
+    loginRoute: "/login",
   },
 }
 
-export const CLINIC_STAFF_ROLES: ClinicStaffRole[] = [
-  "CLINIC_ADMIN",
-  "DENTIST",
-  "RECEPTIONIST",
-  "DENTAL_ASSISTANT",
-  "ACCOUNTANT",
+export const ROLE_DEFINITIONS: RoleDefinition[] = SUPPORTED_ROLES.map((role) => ({
+  id: role,
+  name: role,
+  label: ROLE_METADATA[role].label,
+  description: ROLE_METADATA[role].description,
+}))
+
+export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
+  { id: "clinic:view_overview", label: "Clinic Overview", description: "View workspace overview" },
+  { id: "clinic:manage_staff", label: "Staff Management", description: "Invite, edit, and deactivate clinic staff" },
+  { id: "clinic:manage_settings", label: "Clinic Settings", description: "Manage clinic profile and permissions" },
+  { id: "clinic:manage_subscription", label: "Subscription", description: "Manage clinic subscription tier" },
+  { id: "clinic:view_reports", label: "Reports", description: "View clinic operational and financial analytics" },
+  { id: "patients:read", label: "View Patients", description: "View clinic patient directory" },
+  { id: "patients:write", label: "Manage Patients", description: "Register and update patient contact records" },
+  { id: "appointments:read", label: "View Appointments", description: "View clinic appointment schedule" },
+  { id: "appointments:write", label: "Manage Appointments", description: "Create, reschedule, and cancel appointments" },
+  { id: "checkins:manage", label: "Front-Desk Check-ins", description: "Manage patient arrival queue and check-ins" },
+  { id: "treatments:read", label: "View Treatments", description: "View clinic services and fee catalog" },
+  { id: "treatments:manage", label: "Manage Treatments", description: "Manage clinic services and pricing" },
+  { id: "clinical:read", label: "View Dental Records", description: "View patient dental charts and clinical notes" },
+  { id: "clinical:write", label: "Update Dental Records", description: "Create and update clinical dental records" },
+  { id: "treatment_plans:read", label: "View Treatment Plans", description: "View patient treatment plans" },
+  { id: "treatment_plans:write", label: "Manage Treatment Plans", description: "Create and update treatment plans" },
+  { id: "prescriptions:read", label: "View Prescriptions", description: "View issued prescriptions" },
+  { id: "prescriptions:write", label: "Create Prescriptions", description: "Issue patient prescriptions" },
+  { id: "billing:read", label: "View Billing", description: "View invoices and payment balances" },
+  { id: "billing:write", label: "Record Payments", description: "Record payments and settle invoices" },
 ]
 
-export const CLINIC_ASSIGNABLE_ROLES: ClinicStaffRole[] = [...CLINIC_STAFF_ROLES]
-
-export const PORTAL_ALLOWED_ROLES: Record<LoginPortalScope, UserRole[]> = {
-  platform: ["SUPER_ADMIN"],
-  clinic: CLINIC_STAFF_ROLES,
-  patient: ["PATIENT"],
-}
-
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
-  SUPER_ADMIN: ["platform:view_overview", "platform:manage_clinics"],
   CLINIC_ADMIN: [
     "clinic:view_overview",
     "clinic:manage_staff",
     "clinic:manage_settings",
+    "clinic:manage_subscription",
+    "clinic:view_reports",
     "patients:read",
     "patients:write",
     "appointments:read",
     "appointments:write",
+    "checkins:manage",
+    "treatments:read",
+    "treatments:manage",
     "clinical:read",
     "clinical:write",
+    "treatment_plans:read",
+    "treatment_plans:write",
     "prescriptions:read",
     "prescriptions:write",
     "billing:read",
@@ -127,8 +117,11 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     "patients:write",
     "appointments:read",
     "appointments:write",
+    "treatments:read",
     "clinical:read",
     "clinical:write",
+    "treatment_plans:read",
+    "treatment_plans:write",
     "prescriptions:read",
     "prescriptions:write",
   ],
@@ -138,35 +131,55 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     "patients:write",
     "appointments:read",
     "appointments:write",
+    "checkins:manage",
     "billing:read",
-  ],
-  DENTAL_ASSISTANT: [
-    "clinic:view_overview",
-    "patients:read",
-    "appointments:read",
-    "clinical:read",
-    "clinical:write",
-  ],
-  ACCOUNTANT: ["clinic:view_overview", "billing:read", "billing:write"],
-  PATIENT: [
-    "portal:view_appointments",
-    "portal:view_records",
-    "portal:view_billing",
+    "billing:write",
   ],
 }
 
-export function hasPermission(role: UserRole | null | undefined, permission: Permission) {
+export const ROLE_PERMISSION_MAPPINGS: RolePermissionMapping[] = SUPPORTED_ROLES.flatMap(
+  (role) =>
+    ROLE_PERMISSIONS[role].map((permission) => ({
+      role,
+      permission,
+    }))
+)
+
+export function normalizeBackendRole(roleSlug?: string | null): UserRole | null {
+  if (!roleSlug) return null
+  const normalized = roleSlug.trim().toLowerCase()
+  if (normalized === "clinic-admin" || normalized === "clinic_admin") {
+    return "CLINIC_ADMIN"
+  }
+  if (normalized === "dentist") {
+    return "DENTIST"
+  }
+  if (normalized === "receptionist") {
+    return "RECEPTIONIST"
+  }
+  return null
+}
+
+export function hasPermission(
+  role: UserRole | null | undefined,
+  permission: Permission,
+  clinic?: ClinicWorkspace | null
+): boolean {
   if (!role) return false
+  if (
+    role === "RECEPTIONIST" &&
+    (permission === "billing:read" || permission === "billing:write") &&
+    clinic &&
+    !clinic.allowReceptionistBilling
+  ) {
+    return false
+  }
   return ROLE_PERMISSIONS[role].includes(permission)
 }
 
-export function getDefaultDashboardPath(role: UserRole): string {
+export function getDefaultDashboardPath(role?: UserRole | null): string {
+  if (!role) return "/dashboard"
   return ROLE_METADATA[role].defaultRoute
-}
-
-export function getLoginPathForRole(role: UserRole | null | undefined): string {
-  if (!role) return "/clinic-login"
-  return ROLE_METADATA[role].loginRoute
 }
 
 export interface DashboardNavItem {
@@ -176,75 +189,180 @@ export interface DashboardNavItem {
   requiredPermission: Permission
   icon:
     | "layout-dashboard"
-    | "building"
-    | "calendar"
     | "users"
-    | "file-text"
-    | "receipt"
+    | "calendar"
     | "user-cog"
+    | "stethoscope"
+    | "file-text"
+    | "clipboard-list"
+    | "pill"
+    | "user-check"
+    | "receipt"
+    | "bar-chart"
+    | "settings"
+    | "credit-card"
 }
 
-export const PLATFORM_NAV_ITEMS: DashboardNavItem[] = [
-  {
-    id: "platform-overview",
-    label: "Platform Overview",
-    href: "/platform/dashboard",
-    requiredPermission: "platform:view_overview",
-    icon: "layout-dashboard",
-  },
-]
+export function getNavItemsForRole(
+  role: UserRole | null | undefined,
+  clinic?: ClinicWorkspace | null
+): DashboardNavItem[] {
+  if (!role) return []
 
-export const CLINIC_NAV_ITEMS: DashboardNavItem[] = [
-  {
-    id: "clinic-overview",
-    label: "Dashboard",
-    href: "/dashboard",
-    requiredPermission: "clinic:view_overview",
-    icon: "layout-dashboard",
-  },
-  {
-    id: "clinic-appointments",
-    label: "Appointments",
-    href: "/dashboard/appointments",
-    requiredPermission: "appointments:read",
-    icon: "calendar",
-  },
-  {
-    id: "clinic-patients",
-    label: "Patients",
-    href: "/dashboard/patients",
-    requiredPermission: "patients:read",
-    icon: "users",
-  },
-  {
-    id: "clinic-clinical",
-    label: "Dental Records",
-    href: "/dashboard/clinical",
-    requiredPermission: "clinical:read",
-    icon: "file-text",
-  },
-  {
-    id: "clinic-billing",
-    label: "Billing & Invoices",
-    href: "/dashboard/billing",
-    requiredPermission: "billing:read",
-    icon: "receipt",
-  },
-  {
-    id: "clinic-staff",
-    label: "Staff Management",
-    href: "/dashboard/staff",
-    requiredPermission: "clinic:manage_staff",
-    icon: "user-cog",
-  },
-]
+  if (role === "CLINIC_ADMIN") {
+    return [
+      {
+        id: "overview",
+        label: "Overview",
+        href: "/dashboard",
+        requiredPermission: "clinic:view_overview",
+        icon: "layout-dashboard",
+      },
+      {
+        id: "patients",
+        label: "Patients",
+        href: "/dashboard/patients",
+        requiredPermission: "patients:read",
+        icon: "users",
+      },
+      {
+        id: "appointments",
+        label: "Appointments",
+        href: "/dashboard/appointments",
+        requiredPermission: "appointments:read",
+        icon: "calendar",
+      },
+      {
+        id: "staff",
+        label: "Dentists & Staff",
+        href: "/dashboard/staff",
+        requiredPermission: "clinic:manage_staff",
+        icon: "user-cog",
+      },
+      {
+        id: "treatments",
+        label: "Treatments",
+        href: "/dashboard/treatments",
+        requiredPermission: "treatments:manage",
+        icon: "stethoscope",
+      },
+      {
+        id: "billing",
+        label: "Billing",
+        href: "/dashboard/billing",
+        requiredPermission: "billing:read",
+        icon: "receipt",
+      },
+      {
+        id: "reports",
+        label: "Reports",
+        href: "/dashboard/reports",
+        requiredPermission: "clinic:view_reports",
+        icon: "bar-chart",
+      },
+      {
+        id: "settings",
+        label: "Clinic Settings",
+        href: "/dashboard/settings",
+        requiredPermission: "clinic:manage_settings",
+        icon: "settings",
+      },
+      {
+        id: "subscription",
+        label: "Subscription",
+        href: "/dashboard/subscription",
+        requiredPermission: "clinic:manage_subscription",
+        icon: "credit-card",
+      },
+    ]
+  }
 
-export const PATIENT_PORTAL_NAV_ITEMS: DashboardNavItem[] = [
-  {
-    id: "portal-overview",
-    label: "My Dental Portal",
-    href: "/portal",
-    requiredPermission: "portal:view_appointments",
-    icon: "layout-dashboard",
-  },
-]
+  if (role === "DENTIST") {
+    return [
+      {
+        id: "overview",
+        label: "Overview",
+        href: "/dashboard",
+        requiredPermission: "clinic:view_overview",
+        icon: "layout-dashboard",
+      },
+      {
+        id: "patients",
+        label: "My Patients",
+        href: "/dashboard/patients",
+        requiredPermission: "patients:read",
+        icon: "users",
+      },
+      {
+        id: "appointments",
+        label: "Appointments",
+        href: "/dashboard/appointments",
+        requiredPermission: "appointments:read",
+        icon: "calendar",
+      },
+      {
+        id: "clinical",
+        label: "Dental Records",
+        href: "/dashboard/clinical",
+        requiredPermission: "clinical:read",
+        icon: "file-text",
+      },
+      {
+        id: "treatment-plans",
+        label: "Treatment Plans",
+        href: "/dashboard/treatment-plans",
+        requiredPermission: "treatment_plans:read",
+        icon: "clipboard-list",
+      },
+      {
+        id: "prescriptions",
+        label: "Prescriptions",
+        href: "/dashboard/prescriptions",
+        requiredPermission: "prescriptions:read",
+        icon: "pill",
+      },
+    ]
+  }
+
+  const receptionistItems: DashboardNavItem[] = [
+    {
+      id: "overview",
+      label: "Overview",
+      href: "/dashboard",
+      requiredPermission: "clinic:view_overview",
+      icon: "layout-dashboard",
+    },
+    {
+      id: "patients",
+      label: "Patients",
+      href: "/dashboard/patients",
+      requiredPermission: "patients:read",
+      icon: "users",
+    },
+    {
+      id: "appointments",
+      label: "Appointments",
+      href: "/dashboard/appointments",
+      requiredPermission: "appointments:read",
+      icon: "calendar",
+    },
+    {
+      id: "check-ins",
+      label: "Check-ins",
+      href: "/dashboard/check-ins",
+      requiredPermission: "checkins:manage",
+      icon: "user-check",
+    },
+    {
+      id: "billing",
+      label: "Billing / Payments",
+      href: "/dashboard/billing",
+      requiredPermission: "billing:read",
+      icon: "receipt",
+    },
+  ]
+
+  return receptionistItems.filter((item) =>
+    hasPermission(role, item.requiredPermission, clinic)
+  )
+}

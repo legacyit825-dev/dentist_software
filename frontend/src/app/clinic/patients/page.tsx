@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Search, UserPlus } from "lucide-react"
+import { FileHeart, Pencil, Search, UserPlus } from "lucide-react"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
@@ -18,65 +18,134 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { hasPermission } from "@/config/roles"
 import { useAuth } from "@/providers/AuthProvider"
-import { clinicApiService } from "@/services/clinicApiService"
+import {
+  clinicApiService,
+  type DjangoPatientDto,
+} from "@/services/clinicApiService"
 
 export default function ClinicPatientsPage() {
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
-  const canWrite = hasPermission(session?.activeRole, "patients:write")
+  const role = session?.activeRole
+  const canWrite = hasPermission(role, "patients:write", activeClinic)
+  const canClinicalRead = hasPermission(role, "clinical:read", activeClinic)
 
   const [search, setSearch] = useState("")
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [fullName, setFullName] = useState("")
+  const [firstName, setFirstName] = useState("")
+  const [lastName, setLastName] = useState("")
   const [phone, setPhone] = useState("")
   const [email, setEmail] = useState("")
-  const [dateOfBirth, setDateOfBirth] = useState("1990-05-12")
-  const [assignedDentist, setAssignedDentist] = useState("Dr. Elena Martinez")
+  const [dateOfBirth, setDateOfBirth] = useState("")
+  const [address, setAddress] = useState("")
+  const [errorMessage, setErrorMessage] = useState("")
 
-  const { data: patients = [] } = useQuery({
-    queryKey: ["clinic", clinicId, "patients"],
-    queryFn: () => clinicApiService.getPatients(session, clinicId),
+  const [editingPatient, setEditingPatient] = useState<DjangoPatientDto | null>(null)
+  const [editPhone, setEditPhone] = useState("")
+  const [editEmail, setEditEmail] = useState("")
+  const [editAddress, setEditAddress] = useState("")
+
+  const [historyPatient, setHistoryPatient] = useState<DjangoPatientDto | null>(null)
+  const [histType, setHistType] = useState("allergy")
+  const [histTitle, setHistTitle] = useState("")
+  const [histDetails, setHistDetails] = useState("")
+
+  const { data: patients = [], isLoading } = useQuery({
+    queryKey: ["clinic", clinicId, "patients", search],
+    queryFn: () => clinicApiService.getPatients(search || undefined),
     enabled: Boolean(session && clinicId),
   })
 
-  const filtered = patients.filter(
-    (p) =>
-      p.fullName.toLowerCase().includes(search.toLowerCase()) ||
-      p.patientCode.toLowerCase().includes(search.toLowerCase())
-  )
+  const { data: medicalHistory = [] } = useQuery({
+    queryKey: ["clinic", clinicId, "patient-history", historyPatient?.id],
+    queryFn: () => clinicApiService.getPatientMedicalHistory(historyPatient!.id),
+    enabled: Boolean(session && clinicId && historyPatient && canClinicalRead),
+  })
 
   async function handleCreatePatient(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!clinicId || !fullName.trim() || !phone.trim()) return
-    await clinicApiService.createPatient(session, clinicId, {
-      fullName,
-      phone,
-      email,
-      dateOfBirth,
-      assignedDentist,
+    if (!firstName.trim()) return
+    setErrorMessage("")
+    try {
+      await clinicApiService.createPatient({
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        date_of_birth: dateOfBirth || null,
+        address: address.trim(),
+      })
+      setFirstName("")
+      setLastName("")
+      setPhone("")
+      setEmail("")
+      setDateOfBirth("")
+      setAddress("")
+      setDialogOpen(false)
+      await queryClient.invalidateQueries({
+        queryKey: ["clinic", clinicId, "patients"],
+      })
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not register patient."
+      )
+    }
+  }
+
+  async function handleSaveContact(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingPatient) return
+    setErrorMessage("")
+    try {
+      await clinicApiService.updatePatient(editingPatient.id, {
+        phone: editPhone.trim(),
+        email: editEmail.trim(),
+        address: editAddress.trim(),
+      })
+      setEditingPatient(null)
+      await queryClient.invalidateQueries({
+        queryKey: ["clinic", clinicId, "patients"],
+      })
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not update patient contact."
+      )
+    }
+  }
+
+  async function handleAddMedicalHistory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!historyPatient || !histTitle.trim()) return
+    await clinicApiService.createPatientMedicalHistory(historyPatient.id, {
+      type: histType,
+      title: histTitle.trim(),
+      details: histDetails.trim(),
+      noted_on: new Date().toISOString().slice(0, 10),
     })
-    setFullName("")
-    setPhone("")
-    setEmail("")
-    setDialogOpen(false)
+    setHistTitle("")
+    setHistDetails("")
     await queryClient.invalidateQueries({
-      queryKey: ["clinic", clinicId, "patients"],
+      queryKey: ["clinic", clinicId, "patient-history", historyPatient.id],
     })
   }
 
   return (
     <ProtectedRouteGuard requiredPermission="patients:read" requireClinicSelection>
       <DashboardShell
-        title="Patient Directory"
-        subtitle={`Tenant-isolated patient records for ${activeClinic?.name ?? "Clinic"}`}
+        title={role === "DENTIST" ? "My Patients & Histories" : "Patient Directory"}
+        subtitle={`Clinic-scoped patient records in ${activeClinic?.name ?? "Clinic"}`}
         actions={
           canWrite ? (
             <Button
               type="button"
-              onClick={() => setDialogOpen(true)}
+              onClick={() => {
+                setErrorMessage("")
+                setDialogOpen(true)
+              }}
               className="h-9 bg-[#087E8B] px-4 text-xs font-medium text-white hover:bg-[#087E8B]/90"
             >
               <UserPlus className="size-4" />
@@ -88,97 +157,138 @@ export default function ClinicPatientsPage() {
         <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
           <CardHeader className="flex flex-col gap-3 px-6 pb-4 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle className="text-base font-semibold text-[#16324F]">
-              Registered Patients ({filtered.length})
+              Registered Patients ({patients.length})
             </CardTitle>
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-[#64748B]" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name or patient code..."
+                placeholder="Search by name, code, phone..."
                 className="h-9 border-[#E2E8F0] bg-white pl-9 text-sm"
               />
             </div>
           </CardHeader>
           <CardContent className="overflow-x-auto px-6">
-            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
-                  <th className="py-3 pr-4">Code</th>
-                  <th className="py-3 pr-4">Patient</th>
-                  <th className="py-3 pr-4">Contact</th>
-                  <th className="py-3 pr-4">Assigned Dentist</th>
-                  <th className="py-3 pr-4">Last Visit</th>
-                  <th className="py-3 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
-                {filtered.map((patient) => (
-                  <tr key={patient.id}>
-                    <td className="py-3.5 pr-4 font-mono text-xs font-semibold text-[#087E8B]">
-                      {patient.patientCode}
-                    </td>
-                    <td className="py-3.5 pr-4">
-                      <p className="font-semibold text-[#16324F]">
-                        {patient.fullName}
-                      </p>
-                      <p className="text-xs text-[#64748B]">
-                        DOB: {patient.dateOfBirth}
-                      </p>
-                    </td>
-                    <td className="py-3.5 pr-4 text-xs text-[#64748B]">
-                      <p>{patient.phone}</p>
-                      <p>{patient.email}</p>
-                    </td>
-                    <td className="py-3.5 pr-4 text-xs text-[#16324F]">
-                      {patient.assignedDentist}
-                    </td>
-                    <td className="py-3.5 pr-4 text-xs text-[#64748B]">
-                      {patient.lastVisit}
-                    </td>
-                    <td className="py-3.5 text-right">
-                      <Badge
-                        variant={patient.status === "ACTIVE" ? "default" : "outline"}
-                      >
-                        {patient.status}
-                      </Badge>
-                    </td>
+            {isLoading ? (
+              <p className="text-sm text-[#64748B]">Loading clinic patients...</p>
+            ) : patients.length === 0 ? (
+              <p className="text-sm text-[#64748B]">No patients found.</p>
+            ) : (
+              <table className="w-full min-w-[740px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
+                    <th className="py-3 pr-4">Code</th>
+                    <th className="py-3 pr-4">Patient</th>
+                    <th className="py-3 pr-4">Contact</th>
+                    <th className="py-3 pr-4">Address</th>
+                    <th className="py-3 pr-4">Status</th>
+                    <th className="py-3 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0]">
+                  {patients.map((patient) => (
+                    <tr key={patient.id}>
+                      <td className="py-3.5 pr-4 font-mono text-xs font-semibold text-[#087E8B]">
+                        {patient.patient_code}
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        <p className="font-semibold text-[#16324F]">
+                          {patient.first_name} {patient.last_name}
+                        </p>
+                        <p className="text-xs text-[#64748B]">
+                          DOB: {patient.date_of_birth ?? "—"}
+                        </p>
+                      </td>
+                      <td className="py-3.5 pr-4 text-xs text-[#64748B]">
+                        <p>{patient.phone || "—"}</p>
+                        <p>{patient.email || "—"}</p>
+                      </td>
+                      <td className="py-3.5 pr-4 text-xs text-[#64748B]">
+                        {patient.address || "—"}
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        <Badge variant={patient.is_active ? "default" : "outline"}>
+                          {patient.is_active ? "ACTIVE" : "INACTIVE"}
+                        </Badge>
+                      </td>
+                      <td className="py-3.5 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          {canClinicalRead ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => setHistoryPatient(patient)}
+                              className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#087E8B] hover:bg-[#DFF5F5]"
+                            >
+                              <FileHeart className="size-3.5" />
+                              <span>History</span>
+                            </Button>
+                          ) : null}
+                          {canWrite ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => {
+                                setEditingPatient(patient)
+                                setEditPhone(patient.phone)
+                                setEditEmail(patient.email)
+                                setEditAddress(patient.address)
+                              }}
+                              className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#16324F]"
+                            >
+                              <Pencil className="size-3.5 text-[#087E8B]" />
+                              <span>Contact</span>
+                            </Button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </CardContent>
         </Card>
 
+        {/* Register Patient Dialog */}
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent className="sm:max-w-md bg-white border border-[#E2E8F0] p-6">
+          <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
                 Register New Patient
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Only authorized clinic staff can register patients in{" "}
-                {activeClinic?.name}.
+                Creates a clinic-scoped patient in {activeClinic?.name}.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreatePatient} className="mt-2 space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="pat-name">Full Name *</Label>
-                <Input
-                  id="pat-name"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  required
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pat-first">First Name *</Label>
+                  <Input
+                    id="pat-first"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pat-last">Last Name</Label>
+                  <Input
+                    id="pat-last"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="pat-phone">Phone *</Label>
+                  <Label htmlFor="pat-phone">Phone</Label>
                   <Input
                     id="pat-phone"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    required
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -201,13 +311,16 @@ export default function ClinicPatientsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pat-dentist">Assigned Dentist</Label>
+                <Label htmlFor="pat-address">Address</Label>
                 <Input
-                  id="pat-dentist"
-                  value={assignedDentist}
-                  onChange={(e) => setAssignedDentist(e.target.value)}
+                  id="pat-address"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
                 />
               </div>
+              {errorMessage ? (
+                <p className="text-xs font-medium text-[#16324F]">{errorMessage}</p>
+              ) : null}
               <div className="flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
@@ -224,6 +337,158 @@ export default function ClinicPatientsPage() {
                 </Button>
               </div>
             </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Patient Contact Dialog */}
+        <Dialog
+          open={Boolean(editingPatient)}
+          onOpenChange={(open) => !open && setEditingPatient(null)}
+        >
+          <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-semibold text-[#16324F]">
+                Update Patient Contact
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#64748B]">
+                Update contact details for {editingPatient?.first_name}{" "}
+                {editingPatient?.last_name}.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSaveContact} className="mt-2 space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-pat-phone">Phone</Label>
+                <Input
+                  id="edit-pat-phone"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-pat-email">Email</Label>
+                <Input
+                  id="edit-pat-email"
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-pat-address">Address</Label>
+                <Input
+                  id="edit-pat-address"
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingPatient(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
+                >
+                  Update Contact
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Medical History Dialog (Clinical roles only) */}
+        <Dialog
+          open={Boolean(historyPatient)}
+          onOpenChange={(open) => !open && setHistoryPatient(null)}
+        >
+          <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-semibold text-[#16324F]">
+                Medical &amp; Dental History · {historyPatient?.first_name}{" "}
+                {historyPatient?.last_name}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#64748B]">
+                Protected clinical history (`GET/POST /v1/patients/{"{id}"}/medical-history/`).
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="max-h-56 space-y-2 overflow-y-auto">
+              {medicalHistory.length === 0 ? (
+                <p className="text-xs text-[#64748B]">
+                  No medical history items recorded yet.
+                </p>
+              ) : (
+                medicalHistory.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#16324F]">
+                        {item.title}
+                      </span>
+                      <Badge variant="outline">{item.type}</Badge>
+                    </div>
+                    {item.details ? (
+                      <p className="mt-1 text-xs text-[#64748B]">{item.details}</p>
+                    ) : null}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {hasPermission(role, "clinical:write", activeClinic) ? (
+              <form
+                onSubmit={handleAddMedicalHistory}
+                className="space-y-3 border-t border-[#E2E8F0] pt-3"
+              >
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="mh-type">Category</Label>
+                    <select
+                      id="mh-type"
+                      value={histType}
+                      onChange={(e) => setHistType(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#16324F]"
+                    >
+                      <option value="allergy">allergy</option>
+                      <option value="condition">condition</option>
+                      <option value="medication">medication</option>
+                      <option value="surgery">surgery</option>
+                      <option value="other">other</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="mh-title">Title *</Label>
+                    <Input
+                      id="mh-title"
+                      value={histTitle}
+                      onChange={(e) => setHistTitle(e.target.value)}
+                      placeholder="Penicillin allergy"
+                      required
+                    />
+                  </div>
+                </div>
+                <Textarea
+                  rows={2}
+                  value={histDetails}
+                  onChange={(e) => setHistDetails(e.target.value)}
+                  placeholder="Clinical observations..."
+                />
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    className="h-8 bg-[#087E8B] px-3 text-xs text-white hover:bg-[#087E8B]/90"
+                  >
+                    Add History Entry
+                  </Button>
+                </div>
+              </form>
+            ) : null}
           </DialogContent>
         </Dialog>
       </DashboardShell>
