@@ -1,0 +1,97 @@
+"""Inventory endpoints."""
+
+from django.db import models
+from rest_framework import filters, mixins, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.inventory.models import (
+    InventoryCategory,
+    InventoryItem,
+    StockTransaction,
+)
+from apps.inventory.serializers.inventory import (
+    InventoryCategorySerializer,
+    InventoryItemSerializer,
+    StockTransactionSerializer,
+)
+from apps.utils.commons.mixins import ClinicScopedViewSetMixin
+
+
+class InventoryCategoryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    queryset = InventoryCategory.objects.all()
+    serializer_class = InventoryCategorySerializer
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ["name", "description"]
+    ordering_fields = ["name", "created_at"]
+
+
+class InventoryItemViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    queryset = InventoryItem.objects.select_related("category")
+    serializer_class = InventoryItemSerializer
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ["name", "sku"]
+    ordering_fields = ["name", "quantity", "created_at"]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        params = self.request.query_params
+        if params.get("category"):
+            queryset = queryset.filter(category_id=params["category"])
+        if params.get("is_active") is not None:
+            queryset = queryset.filter(
+                is_active=params["is_active"].lower() in ("1", "true", "yes")
+            )
+        if params.get("low_stock") in ("1", "true", "yes"):
+            queryset = queryset.filter(quantity__lte=models.F("reorder_level"))
+        return queryset
+
+    @action(detail=False, methods=["get"], url_path="low-stock")
+    def low_stock(self, request):
+        queryset = self.filter_queryset(
+            self.get_queryset().filter(
+                is_active=True,
+                quantity__lte=models.F("reorder_level"),
+            )
+        )
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+
+class StockTransactionViewSet(
+    ClinicScopedViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = StockTransaction.objects.select_related(
+        "item",
+        "performed_by",
+    )
+    serializer_class = StockTransactionSerializer
+    filter_backends = [filters.OrderingFilter]
+    ordering_fields = ["created_at", "quantity"]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        params = self.request.query_params
+        if params.get("item"):
+            queryset = queryset.filter(item_id=params["item"])
+        if params.get("type"):
+            queryset = queryset.filter(type=params["type"])
+        if params.get("from"):
+            queryset = queryset.filter(created_at__date__gte=params["from"])
+        if params.get("to"):
+            queryset = queryset.filter(created_at__date__lte=params["to"])
+        return queryset
+
+    def perform_create(self, serializer):
+        serializer.save(
+            clinic=self.get_clinic(),
+            performed_by=self.request.user,
+        )
