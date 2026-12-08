@@ -1,7 +1,11 @@
 """URL router for the billing app."""
 
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
-router = DefaultRouter()
+from apps.billing.views.billing import InvoiceViewSet, PaymentViewSet
+
+router = SimpleRouter()
+router.register("payments", PaymentViewSet, basename="payment")
+router.register("", InvoiceViewSet, basename="invoice")
 
 urls_patterns = router.urls
