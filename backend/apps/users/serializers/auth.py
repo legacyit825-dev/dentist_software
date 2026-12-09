@@ -2,6 +2,7 @@
 
 from django.contrib.auth import authenticate
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from apps.users.models import User
 
@@ -63,3 +64,21 @@ class LoginSerializer(serializers.Serializer):
             raise serializers.ValidationError("Invalid email or password.")
         attrs["user"] = user
         return attrs
+
+
+class JWTPairSerializer(TokenObtainPairSerializer):
+    """Email/password login returning access + refresh tokens and the user."""
+
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["email"] = user.email
+        token["name"] = user.name
+        token["clinic_id"] = user.clinic_id
+        token["role"] = user.role.slug if user.role_id else None
+        return token
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data["user"] = UserSerializer(self.user).data
+        return data
