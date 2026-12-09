@@ -11,7 +11,28 @@ class SerializerMixin:
         return self.serializer_map.get(self.action, super().get_serializer_class())
 
 
-class ClinicScopedViewSetMixin:
+class ModulePermissionMixin:
+    """Derive the permission slug required by the current viewset action."""
+
+    module: str | None = None
+    permission_map: dict[str, str] = {}
+
+    def get_required_permission_slug(self):
+        if not self.module:
+            return None
+        if self.action in self.permission_map:
+            return self.permission_map[self.action]
+        method = getattr(self.request, "method", "").upper()
+        if self.action in ("list", "retrieve") or method in (
+            "GET",
+            "HEAD",
+            "OPTIONS",
+        ):
+            return f"{self.module}-view"
+        return f"{self.module}-manage"
+
+
+class ClinicScopedViewSetMixin(ModulePermissionMixin):
     """Scope querysets and creates to the requesting user's clinic."""
 
     def get_clinic(self):

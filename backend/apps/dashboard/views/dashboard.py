@@ -10,6 +10,14 @@ from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
 class DashboardViewSet(ClinicScopedViewSetMixin, viewsets.GenericViewSet):
+    module = "dashboard"
+    permission_map = {
+        "summary": "dashboard-view",
+        "appointments": "dashboard-view",
+        "patients": "dashboard-view",
+        "revenue": "reports-view",
+    }
+
     @action(detail=False, methods=["get"], url_path="summary")
     def summary(self, request):
         return Response(stats.summary(self.get_clinic(), request.user))

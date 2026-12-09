@@ -85,5 +85,31 @@ class User(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
             unique_slugify(self, self.name or self.email, scope=scope)
         super().save(*args, **kwargs)
 
+    def permission_slugs(self):
+        cache = getattr(self, "_permission_slugs_cache", None)
+        if cache is not None:
+            return cache
+
+        from apps.users.models.roles import Permission, RolePermission
+
+        if self.is_superuser:
+            slugs = set(Permission.objects.values_list("slug", flat=True))
+        elif self.role_id:
+            slugs = set(
+                RolePermission.objects.filter(
+                    role_id=self.role_id,
+                ).values_list("permission__slug", flat=True)
+            )
+        else:
+            slugs = set()
+
+        self._permission_slugs_cache = slugs
+        return slugs
+
+    def has_clinic_permission(self, slug):
+        if self.is_superuser:
+            return True
+        return slug in self.permission_slugs()
+
     def __str__(self):
         return self.email

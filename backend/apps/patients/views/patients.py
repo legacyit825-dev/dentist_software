@@ -13,6 +13,7 @@ from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
 class PatientViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "patients"
     queryset = Patient.objects.select_related("clinic")
     serializer_class = PatientSerializer
     filter_backends = [filters.SearchFilter]

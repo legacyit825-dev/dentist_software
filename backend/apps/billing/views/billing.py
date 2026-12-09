@@ -12,6 +12,7 @@ from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
 class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "billing"
     queryset = Invoice.objects.select_related(
         "patient",
         "visit",
@@ -89,6 +90,7 @@ class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
 
 class PaymentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "billing"
     queryset = Payment.objects.select_related(
         "invoice",
         "invoice__patient",

@@ -15,6 +15,7 @@ from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
 class TreatmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "treatments"
     queryset = Treatment.objects.select_related(
         "patient",
         "dentist",
@@ -43,6 +44,7 @@ class TreatmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
 
 class FollowUpViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "treatments"
     queryset = FollowUp.objects.select_related(
         "patient",
         "visit",

@@ -22,6 +22,7 @@ class RoleLiteSerializer(serializers.Serializer):
 class UserSerializer(serializers.ModelSerializer):
     clinic = ClinicLiteSerializer(read_only=True)
     role = RoleLiteSerializer(read_only=True)
+    permissions = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -32,11 +33,13 @@ class UserSerializer(serializers.ModelSerializer):
             "slug",
             "clinic",
             "role",
+            "permissions",
             "phone",
             "specialization",
             "license_number",
             "is_active",
             "is_staff",
+            "is_superuser",
         )
         read_only_fields = (
             "id",
@@ -44,9 +47,14 @@ class UserSerializer(serializers.ModelSerializer):
             "slug",
             "clinic",
             "role",
+            "permissions",
             "is_active",
             "is_staff",
+            "is_superuser",
         )
+
+    def get_permissions(self, obj):
+        return sorted(obj.permission_slugs())
 
 
 class LoginSerializer(serializers.Serializer):
