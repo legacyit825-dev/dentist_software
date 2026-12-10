@@ -2,6 +2,7 @@
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -54,6 +55,7 @@ class UserSerializer(serializers.ModelSerializer):
             "is_superuser",
         )
 
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_permissions(self, obj):
         return sorted(obj.permission_slugs())
 
@@ -89,6 +91,12 @@ class ChangePasswordSerializer(serializers.Serializer):
                 "Current password is incorrect."
             )
         return value
+
+
+class LoginResponseSerializer(serializers.Serializer):
+    access = serializers.CharField(read_only=True)
+    refresh = serializers.CharField(read_only=True)
+    user = UserSerializer(read_only=True)
 
 
 class JWTPairSerializer(TokenObtainPairSerializer):

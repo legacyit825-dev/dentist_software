@@ -1,6 +1,7 @@
 """Inventory endpoints."""
 
 from django.db import models
+from drf_spectacular.utils import extend_schema
 from rest_framework import filters, mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -18,6 +19,7 @@ from apps.inventory.serializers.inventory import (
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
+@extend_schema(tags=["Inventory"])
 class InventoryCategoryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "inventory"
     queryset = InventoryCategory.objects.all()
@@ -27,6 +29,7 @@ class InventoryCategoryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     ordering_fields = ["name", "created_at"]
 
 
+@extend_schema(tags=["Inventory"])
 class InventoryItemViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "inventory"
     permission_map = {"low_stock": "inventory-view"}
@@ -49,6 +52,10 @@ class InventoryItemViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
             queryset = queryset.filter(quantity__lte=models.F("reorder_level"))
         return queryset
 
+    @extend_schema(
+        tags=["Inventory"],
+        responses=InventoryItemSerializer(many=True),
+    )
     @action(detail=False, methods=["get"], url_path="low-stock")
     def low_stock(self, request):
         queryset = self.filter_queryset(
@@ -65,6 +72,7 @@ class InventoryItemViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         return Response(serializer.data)
 
 
+@extend_schema(tags=["Inventory"])
 class StockTransactionViewSet(
     ClinicScopedViewSetMixin,
     mixins.ListModelMixin,

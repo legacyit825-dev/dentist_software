@@ -1,6 +1,7 @@
 """Staff management endpoints."""
 
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -16,6 +17,7 @@ from apps.users.serializers.staff import (
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin, ModulePermissionMixin
 
 
+@extend_schema(tags=["Staff"])
 class StaffViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "staff"
     queryset = User.objects.select_related("clinic", "role")
@@ -67,6 +69,11 @@ class StaffViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         staff.save(update_fields=["is_active", "deleted_at", "updated_at"])
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @extend_schema(
+        tags=["Staff"],
+        request=None,
+        responses=StaffSerializer,
+    )
     @action(detail=True, methods=["post"], url_path="deactivate")
     def deactivate(self, request, pk=None):
         staff = self.get_object()
@@ -75,6 +82,11 @@ class StaffViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         staff.save(update_fields=["is_active", "updated_at"])
         return Response(self.get_serializer(staff).data)
 
+    @extend_schema(
+        tags=["Staff"],
+        request=None,
+        responses=StaffSerializer,
+    )
     @action(detail=True, methods=["post"], url_path="activate")
     def activate(self, request, pk=None):
         staff = self.get_object()
@@ -82,6 +94,11 @@ class StaffViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         staff.save(update_fields=["is_active", "updated_at"])
         return Response(self.get_serializer(staff).data)
 
+    @extend_schema(
+        tags=["Staff"],
+        request=SetPasswordSerializer,
+        responses={204: None},
+    )
     @action(detail=True, methods=["post"], url_path="set-password")
     def set_password(self, request, pk=None):
         staff = self.get_object()
@@ -92,6 +109,7 @@ class StaffViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(tags=["Staff"])
 class RoleViewSet(
     ModulePermissionMixin,
     mixins.ListModelMixin,

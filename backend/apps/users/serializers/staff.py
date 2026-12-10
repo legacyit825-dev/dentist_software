@@ -1,6 +1,7 @@
 """Staff management serializers."""
 
 from django.contrib.auth.password_validation import validate_password
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.users.models import Role, User
@@ -13,6 +14,7 @@ class RoleSerializer(serializers.ModelSerializer):
         model = Role
         fields = ("id", "slug", "name", "description", "permissions")
 
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_permissions(self, obj):
         return sorted(
             obj.role_permissions.values_list("permission__slug", flat=True)

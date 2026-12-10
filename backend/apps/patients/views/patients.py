@@ -1,5 +1,6 @@
 """Patient endpoints."""
 
+from drf_spectacular.utils import extend_schema
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -12,6 +13,7 @@ from apps.patients.serializers.patients import (
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
+@extend_schema(tags=["Patients"])
 class PatientViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "patients"
     queryset = Patient.objects.select_related("clinic")
@@ -19,6 +21,17 @@ class PatientViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     filter_backends = [filters.SearchFilter]
     search_fields = ["first_name", "last_name", "patient_code", "phone", "email"]
 
+    @extend_schema(
+        methods=["GET"],
+        tags=["Patients"],
+        responses=PatientMedicalHistorySerializer(many=True),
+    )
+    @extend_schema(
+        methods=["POST"],
+        tags=["Patients"],
+        request=PatientMedicalHistorySerializer,
+        responses={201: PatientMedicalHistorySerializer},
+    )
     @action(detail=True, methods=["get", "post"], url_path="medical-history")
     def medical_history(self, request, pk=None):
         patient = self.get_object()

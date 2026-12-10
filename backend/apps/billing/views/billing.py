@@ -1,6 +1,7 @@
 """Billing endpoints (invoices and payments)."""
 
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import MethodNotAllowed, ValidationError
@@ -11,6 +12,7 @@ from apps.billing.serializers.billing import InvoiceSerializer, PaymentSerialize
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
+@extend_schema(tags=["Billing"])
 class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "billing"
     queryset = Invoice.objects.select_related(
@@ -55,6 +57,11 @@ class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
             detail="Invoices cannot be deleted; cancel them instead.",
         )
 
+    @extend_schema(
+        tags=["Billing"],
+        request=None,
+        responses=InvoiceSerializer,
+    )
     @action(detail=True, methods=["post"], url_path="issue")
     def issue(self, request, pk=None):
         invoice = self.get_object()
@@ -71,6 +78,11 @@ class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         invoice.save(update_fields=update_fields)
         return Response(self.get_serializer(invoice).data)
 
+    @extend_schema(
+        tags=["Billing"],
+        request=None,
+        responses=InvoiceSerializer,
+    )
     @action(detail=True, methods=["post"], url_path="cancel")
     def cancel(self, request, pk=None):
         invoice = self.get_object()
@@ -89,6 +101,7 @@ class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         return Response(self.get_serializer(invoice).data)
 
 
+@extend_schema(tags=["Billing"])
 class PaymentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "billing"
     queryset = Payment.objects.select_related(
@@ -133,10 +146,20 @@ class PaymentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         payment.save(update_fields=["status", "updated_at"])
         return Response(self.get_serializer(payment).data)
 
+    @extend_schema(
+        tags=["Billing"],
+        request=None,
+        responses=PaymentSerializer,
+    )
     @action(detail=True, methods=["post"], url_path="void")
     def void(self, request, pk=None):
         return self._close(Payment.Status.VOID)
 
+    @extend_schema(
+        tags=["Billing"],
+        request=None,
+        responses=PaymentSerializer,
+    )
     @action(detail=True, methods=["post"], url_path="refund")
     def refund(self, request, pk=None):
         return self._close(Payment.Status.REFUNDED)

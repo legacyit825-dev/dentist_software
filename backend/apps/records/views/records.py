@@ -1,5 +1,6 @@
 """Clinical record endpoints."""
 
+from drf_spectacular.utils import extend_schema
 from rest_framework import filters, viewsets
 
 from apps.records.models import Prescription, ToothRecord, Visit
@@ -11,6 +12,7 @@ from apps.records.serializers.records import (
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
+@extend_schema(tags=["Records"])
 class VisitViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "records"
     queryset = Visit.objects.select_related("patient", "dentist", "appointment")
@@ -37,6 +39,7 @@ class VisitViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         return queryset
 
 
+@extend_schema(tags=["Records"])
 class ToothRecordViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "records"
     queryset = ToothRecord.objects.select_related("patient", "visit")
@@ -62,6 +65,7 @@ class ToothRecordViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         )
 
 
+@extend_schema(tags=["Records"])
 class PrescriptionViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "records"
     queryset = Prescription.objects.select_related(

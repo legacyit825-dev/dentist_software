@@ -1,6 +1,7 @@
 """Treatment and follow-up endpoints."""
 
-from rest_framework import filters, viewsets
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import filters, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -13,7 +14,16 @@ from apps.treatments.serializers.treatments import (
 )
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
+FollowUpTransitionRequest = inline_serializer(
+    name="FollowUpTransitionRequest",
+    fields={
+        "status": serializers.ChoiceField(choices=FollowUp.Status.values),
+        "appointment": serializers.IntegerField(required=False),
+    },
+)
 
+
+@extend_schema(tags=["Treatments"])
 class TreatmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "treatments"
     queryset = Treatment.objects.select_related(
@@ -43,6 +53,7 @@ class TreatmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         return queryset
 
 
+@extend_schema(tags=["Treatments"])
 class FollowUpViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "treatments"
     queryset = FollowUp.objects.select_related(
@@ -66,6 +77,11 @@ class FollowUpViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
             suggested_by=self.request.user,
         )
 
+    @extend_schema(
+        tags=["Treatments"],
+        request=FollowUpTransitionRequest,
+        responses=FollowUpSerializer,
+    )
     @action(detail=True, methods=["post"], url_path="transition")
     def transition(self, request, pk=None):
         follow_up = self.get_object()

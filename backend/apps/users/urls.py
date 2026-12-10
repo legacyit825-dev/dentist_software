@@ -1,7 +1,6 @@
 """App URL contract."""
 
 from django.urls import path
-from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
 from apps.users.router import urls_patterns
 from apps.users.views.auth import (
@@ -9,6 +8,8 @@ from apps.users.views.auth import (
     LoginView,
     LogoutView,
     MeView,
+    RefreshTokenView,
+    VerifyTokenView,
 )
 
 urlpatterns = [
@@ -22,12 +23,12 @@ urlpatterns = [
     ),
     path(
         "auth/token/refresh/",
-        TokenRefreshView.as_view(),
+        RefreshTokenView.as_view(),
         name="auth-token-refresh",
     ),
     path(
         "auth/token/verify/",
-        TokenVerifyView.as_view(),
+        VerifyTokenView.as_view(),
         name="auth-token-verify",
     ),
 ] + urls_patterns

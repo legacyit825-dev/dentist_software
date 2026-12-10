@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "corsheaders",
+    "drf_spectacular",
     "rest_framework",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
@@ -136,6 +137,37 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "apps.utils.commons.exceptions.api_exception_handler",
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.environ.get("LOGIN_THROTTLE_RATE", "10/min"),
+    },
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Dentist App API",
+    "DESCRIPTION": (
+        "Multi-tenant dental clinic management API. "
+        "All endpoints are versioned under /v1/ and use JWT bearer auth."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SORT_OPERATIONS": False,
+    "TAGS": [
+        {"name": "Auth", "description": "JWT login, refresh, logout, profile."},
+        {"name": "Staff", "description": "Clinic staff accounts and roles."},
+        {"name": "Patients", "description": "Patients and medical history."},
+        {"name": "Appointments", "description": "Appointments and live queue."},
+        {"name": "Records", "description": "Visits, tooth records, prescriptions."},
+        {"name": "Treatments", "description": "Treatments and follow-ups."},
+        {"name": "Services", "description": "Clinic service catalog."},
+        {"name": "Billing", "description": "Invoices and payments."},
+        {"name": "Inventory", "description": "Stock items and movements."},
+        {"name": "Notifications", "description": "Current user's inbox."},
+        {"name": "Dashboard", "description": "Aggregated clinic metrics."},
+        {"name": "System", "description": "Health and error metadata."},
+    ],
 }
 
 SIMPLE_JWT = {

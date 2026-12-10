@@ -1,7 +1,8 @@
 """Appointment and queue endpoints."""
 
 from django.utils import timezone
-from rest_framework import filters, viewsets
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import filters, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -13,7 +14,16 @@ from apps.appointments.serializers.appointments import (
 )
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
+AppointmentTransitionRequest = inline_serializer(
+    name="AppointmentTransitionRequest",
+    fields={
+        "status": serializers.ChoiceField(choices=Appointment.Status.values),
+        "cancel_reason": serializers.CharField(required=False, allow_blank=True),
+    },
+)
 
+
+@extend_schema(tags=["Appointments"])
 class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "appointments"
     queryset = Appointment.objects.select_related("patient", "dentist", "service")
@@ -43,6 +53,11 @@ class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(clinic=self.get_clinic(), booked_by=self.request.user)
 
+    @extend_schema(
+        tags=["Appointments"],
+        request=AppointmentTransitionRequest,
+        responses=AppointmentSerializer,
+    )
     @action(detail=True, methods=["post"], url_path="transition")
     def transition(self, request, pk=None):
         appointment = self.get_object()
@@ -67,6 +82,7 @@ class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         return Response(self.get_serializer(appointment).data)
 
 
+@extend_schema(tags=["Appointments"])
 class QueueEntryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "appointments"
     queryset = QueueEntry.objects.select_related("patient", "appointment")
@@ -92,6 +108,11 @@ class QueueEntryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         entry.save(update_fields=["status", *extra.keys(), "updated_at"])
         return Response(self.get_serializer(entry).data)
 
+    @extend_schema(
+        tags=["Appointments"],
+        request=None,
+        responses=QueueEntrySerializer,
+    )
     @action(detail=True, methods=["post"], url_path="check-in")
     def check_in(self, request, pk=None):
         entry = self.get_object()
@@ -101,6 +122,11 @@ class QueueEntryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
             checked_in_at=timezone.now(),
         )
 
+    @extend_schema(
+        tags=["Appointments"],
+        request=None,
+        responses=QueueEntrySerializer,
+    )
     @action(detail=True, methods=["post"], url_path="call")
     def call(self, request, pk=None):
         entry = self.get_object()
@@ -110,11 +136,21 @@ class QueueEntryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
             called_at=timezone.now(),
         )
 
+    @extend_schema(
+        tags=["Appointments"],
+        request=None,
+        responses=QueueEntrySerializer,
+    )
     @action(detail=True, methods=["post"], url_path="complete")
     def complete(self, request, pk=None):
         entry = self.get_object()
         return self._set_status(entry, QueueEntry.Status.DONE)
 
+    @extend_schema(
+        tags=["Appointments"],
+        request=None,
+        responses=QueueEntrySerializer,
+    )
     @action(detail=True, methods=["post"], url_path="leave")
     def leave(self, request, pk=None):
         entry = self.get_object()

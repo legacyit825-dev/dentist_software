@@ -173,3 +173,38 @@ class PermissionEnforcementTests(TestCase):
             Permission.objects.count(),
         )
         self.assertIn("inventory-manage", response.data["permissions"])
+
+
+class ApiContractTests(TestCase):
+    def test_openapi_schema_is_available(self):
+        response = APIClient().get("/v1/schema/")
+        self.assertEqual(response.status_code, 200)
+
+    def test_swagger_ui_is_available(self):
+        response = APIClient().get("/v1/docs/")
+        self.assertEqual(response.status_code, 200)
+
+    def test_healthz_reports_ok(self):
+        response = APIClient().get("/healthz/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "ok")
+        self.assertEqual(response.data["database"], "up")
+
+    def test_unauthenticated_error_envelope(self):
+        response = APIClient().get("/v1/patients/")
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("detail", response.data)
+        self.assertIn("errors", response.data)
+        self.assertIsNone(response.data["errors"])
+
+    def test_validation_error_envelope(self):
+        response = APIClient().post(
+            "/v1/users/auth/login/",
+            {},
+            format="json",
+            REMOTE_ADDR="10.10.10.10",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["detail"], "Validation failed.")
+        self.assertIn("email", response.data["errors"])
+        self.assertIn("password", response.data["errors"])

@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -9,6 +10,7 @@ from apps.users.models import Role, User
 
 class AuthEndpointsTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.clinic = Clinic.objects.create(name="Test Clinic")
         self.role = Role.objects.get(slug="receptionist")
@@ -114,6 +116,7 @@ class SeedDataTests(TestCase):
 
 class PasswordApiTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.clinic = Clinic.objects.create(name="Password Clinic")
         self.user = User.objects.create_user(
@@ -148,6 +151,59 @@ class PasswordApiTests(TestCase):
         self.assertEqual(response.status_code, 204)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("BrandNewPass123!"))
+
+    def test_change_password_revokes_refresh_tokens(self):
+        login = APIClient().post(
+            "/v1/users/auth/login/",
+            {"email": self.user.email, "password": "OldPass123!"},
+            format="json",
+            REMOTE_ADDR="10.11.11.11",
+        )
+        refresh = login.data["refresh"]
+
+        response = self.client.post(
+            "/v1/users/auth/change-password/",
+            {
+                "current_password": "OldPass123!",
+                "new_password": "BrandNewPass123!",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 204)
+
+        retry = APIClient().post(
+            "/v1/users/auth/token/refresh/",
+            {"refresh": refresh},
+            format="json",
+        )
+        self.assertEqual(retry.status_code, 401)
+
+
+class LoginThrottleTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+
+    def test_login_is_rate_limited(self):
+        payload = {"email": "nobody@clinic.test", "password": "wrong"}
+        for _ in range(10):
+            response = self.client.post(
+                "/v1/users/auth/login/",
+                payload,
+                format="json",
+                REMOTE_ADDR="10.12.12.12",
+            )
+            self.assertEqual(response.status_code, 401)
+
+        throttled = self.client.post(
+            "/v1/users/auth/login/",
+            payload,
+            format="json",
+            REMOTE_ADDR="10.12.12.12",
+        )
+        self.assertEqual(throttled.status_code, 429)
+        self.assertIn("detail", throttled.data)
+        self.assertIn("errors", throttled.data)
 
 
 class StaffApiTests(TestCase):
