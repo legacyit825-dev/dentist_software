@@ -1,7 +1,9 @@
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.clinics.models import Clinic
+from apps.subscriptions.models import Plan, Subscription
 from apps.users.models import Role, User
 
 
@@ -108,3 +110,178 @@ class SeedDataTests(TestCase):
             set(Role.objects.values_list("slug", flat=True)),
             {"receptionist", "dentist", "clinic-admin"},
         )
+
+
+class PasswordApiTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Password Clinic")
+        self.user = User.objects.create_user(
+            "staff@password.test",
+            "OldPass123!",
+            name="Staff",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="receptionist"),
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_change_password_requires_current(self):
+        response = self.client.post(
+            "/v1/users/auth/change-password/",
+            {
+                "current_password": "wrong",
+                "new_password": "BrandNewPass123!",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_change_password_succeeds(self):
+        response = self.client.post(
+            "/v1/users/auth/change-password/",
+            {
+                "current_password": "OldPass123!",
+                "new_password": "BrandNewPass123!",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 204)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("BrandNewPass123!"))
+
+
+class StaffApiTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Staff Clinic")
+        self.admin = User.objects.create_user(
+            "admin@staff.test",
+            "pw",
+            name="Admin",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="clinic-admin"),
+        )
+        self.dentist = User.objects.create_user(
+            "dentist@staff.test",
+            "pw",
+            name="Dentist",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="dentist"),
+        )
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
+        )
+        self.client.force_authenticate(user=self.admin)
+
+    def _create_staff(self, **overrides):
+        payload = {
+            "email": "new@staff.test",
+            "name": "New Staff",
+            "role": Role.objects.get(slug="receptionist").pk,
+            "password": "StrongPass123!",
+        }
+        payload.update(overrides)
+        return self.client.post(
+            "/v1/users/staff/",
+            payload,
+            format="json",
+        )
+
+    def test_list_staff(self):
+        response = self.client.get("/v1/users/staff/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 2)
+
+    def test_create_staff(self):
+        response = self._create_staff()
+        self.assertEqual(response.status_code, 201)
+        created = User.objects.get(email="new@staff.test")
+        self.assertEqual(created.clinic, self.clinic)
+        self.assertTrue(created.check_password("StrongPass123!"))
+
+    def test_dentist_cannot_manage_staff(self):
+        self.client.force_authenticate(user=self.dentist)
+        self.assertEqual(
+            self.client.get("/v1/users/staff/").status_code,
+            403,
+        )
+        self.assertEqual(self._create_staff().status_code, 403)
+
+    def test_assign_role_and_guard_own_role(self):
+        created = self._create_staff().data
+        response = self.client.patch(
+            f"/v1/users/staff/{created['id']}/",
+            {"role": Role.objects.get(slug="dentist").pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+
+        own = self.client.patch(
+            f"/v1/users/staff/{self.admin.pk}/",
+            {"role": Role.objects.get(slug="receptionist").pk},
+            format="json",
+        )
+        self.assertEqual(own.status_code, 400)
+
+    def test_deactivate_staff_and_block_self(self):
+        created = self._create_staff().data
+        response = self.client.post(
+            f"/v1/users/staff/{created['id']}/deactivate/",
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.get(pk=created["id"]).is_active)
+
+        own = self.client.post(
+            f"/v1/users/staff/{self.admin.pk}/deactivate/",
+            format="json",
+        )
+        self.assertEqual(own.status_code, 400)
+
+    def test_set_password_action(self):
+        created = self._create_staff().data
+        response = self.client.post(
+            f"/v1/users/staff/{created['id']}/set-password/",
+            {"password": "AnotherPass123!"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 204)
+        staff = User.objects.get(pk=created["id"])
+        self.assertTrue(staff.check_password("AnotherPass123!"))
+
+    def test_staff_limit_requires_plan(self):
+        other_clinic = Clinic.objects.create(name="No Plan Clinic")
+        other_admin = User.objects.create_user(
+            "admin@noplan.test",
+            "pw",
+            name="No Plan",
+            clinic=other_clinic,
+            role=Role.objects.get(slug="clinic-admin"),
+        )
+        self.client.force_authenticate(user=other_admin)
+
+        response = self._create_staff(email="blocked@noplan.test")
+        self.assertEqual(response.status_code, 400)
+
+    def test_delete_soft_deletes_staff(self):
+        created = self._create_staff().data
+        response = self.client.delete(
+            f"/v1/users/staff/{created['id']}/"
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(User.objects.filter(pk=created["id"]).exists())
+        self.assertIsNotNone(
+            User.all_objects.get(pk=created["id"]).deleted_at
+        )
+
+    def test_roles_endpoint_requires_staff_view(self):
+        response = self.client.get("/v1/users/roles/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 3)
+
+        self.client.force_authenticate(user=self.dentist)
+        denied = self.client.get("/v1/users/roles/")
+        self.assertEqual(denied.status_code, 403)
+
