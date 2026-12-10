@@ -12,6 +12,7 @@ from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
 class VisitViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "records"
     queryset = Visit.objects.select_related("patient", "dentist", "appointment")
     serializer_class = VisitSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -37,6 +38,7 @@ class VisitViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
 
 class ToothRecordViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "records"
     queryset = ToothRecord.objects.select_related("patient", "visit")
     serializer_class = ToothRecordSerializer
     filter_backends = [filters.OrderingFilter]
@@ -61,6 +63,7 @@ class ToothRecordViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
 
 class PrescriptionViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "records"
     queryset = Prescription.objects.select_related(
         "patient",
         "dentist",

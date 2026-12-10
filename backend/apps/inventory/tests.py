@@ -17,7 +17,7 @@ class InventoryApiTests(TestCase):
             "pw",
             name="Store Keeper",
             clinic=self.clinic,
-            role=Role.objects.get(slug="receptionist"),
+            role=Role.objects.get(slug="clinic-admin"),
         )
         self.client.force_authenticate(user=self.staff)
 
@@ -137,7 +137,7 @@ class InventoryApiTests(TestCase):
             "pw",
             name="Other",
             clinic=other_clinic,
-            role=Role.objects.get(slug="receptionist"),
+            role=Role.objects.get(slug="clinic-admin"),
         )
         self.client.force_authenticate(user=outsider)
 

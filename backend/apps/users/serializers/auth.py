@@ -2,6 +2,7 @@
 
 from django.contrib.auth import authenticate
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from apps.users.models import User
 
@@ -21,6 +22,7 @@ class RoleLiteSerializer(serializers.Serializer):
 class UserSerializer(serializers.ModelSerializer):
     clinic = ClinicLiteSerializer(read_only=True)
     role = RoleLiteSerializer(read_only=True)
+    permissions = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -31,11 +33,13 @@ class UserSerializer(serializers.ModelSerializer):
             "slug",
             "clinic",
             "role",
+            "permissions",
             "phone",
             "specialization",
             "license_number",
             "is_active",
             "is_staff",
+            "is_superuser",
         )
         read_only_fields = (
             "id",
@@ -43,9 +47,14 @@ class UserSerializer(serializers.ModelSerializer):
             "slug",
             "clinic",
             "role",
+            "permissions",
             "is_active",
             "is_staff",
+            "is_superuser",
         )
+
+    def get_permissions(self, obj):
+        return sorted(obj.permission_slugs())
 
 
 class LoginSerializer(serializers.Serializer):
@@ -63,3 +72,21 @@ class LoginSerializer(serializers.Serializer):
             raise serializers.ValidationError("Invalid email or password.")
         attrs["user"] = user
         return attrs
+
+
+class JWTPairSerializer(TokenObtainPairSerializer):
+    """Email/password login returning access + refresh tokens and the user."""
+
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["email"] = user.email
+        token["name"] = user.name
+        token["clinic_id"] = user.clinic_id
+        token["role"] = user.role.slug if user.role_id else None
+        return token
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data["user"] = UserSerializer(self.user).data
+        return data

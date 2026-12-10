@@ -1,0 +1,175 @@
+"""Tests for cross-cutting middleware and permission behaviour."""
+
+from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.clinics.models import Clinic
+from apps.patients.models import Patient
+from apps.services.models import Service
+from apps.subscriptions.models import Plan, Subscription
+from apps.users.models import Permission, Role, User
+
+
+class CorsHeaderTests(TestCase):
+    def test_allowed_origin_is_permitted(self):
+        response = self.client.options(
+            "/v1/users/auth/login/",
+            HTTP_ORIGIN="http://localhost:5173",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+        )
+        self.assertEqual(
+            response["Access-Control-Allow-Origin"],
+            "http://localhost:5173",
+        )
+
+    def test_disallowed_origin_gets_no_header(self):
+        response = self.client.get(
+            "/v1/users/auth/me/",
+            HTTP_ORIGIN="http://evil.test",
+        )
+        self.assertNotIn("Access-Control-Allow-Origin", response)
+
+
+class PermissionEnforcementTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Perm Dental")
+        self.receptionist = User.objects.create_user(
+            "front@perm.test",
+            "pw",
+            name="Front Desk",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="receptionist"),
+        )
+        self.dentist = User.objects.create_user(
+            "dentist@perm.test",
+            "pw",
+            name="Dr Perm",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="dentist"),
+        )
+        self.admin = User.objects.create_user(
+            "admin@perm.test",
+            "pw",
+            name="Clinic Admin",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="clinic-admin"),
+        )
+        self.patient = Patient.objects.create(
+            clinic=self.clinic,
+            first_name="John",
+        )
+        self.service = Service.objects.create(
+            clinic=self.clinic,
+            name="Checkup",
+            duration_minutes=30,
+        )
+
+    def test_me_returns_role_permissions(self):
+        self.client.force_authenticate(user=self.receptionist)
+        response = self.client.get("/v1/users/auth/me/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["role"]["slug"], "receptionist")
+        self.assertIn("patients-manage", response.data["permissions"])
+        self.assertNotIn("inventory-view", response.data["permissions"])
+        self.assertNotIn("reports-view", response.data["permissions"])
+
+    def test_unauthenticated_request_is_401(self):
+        response = self.client.get("/v1/patients/")
+        self.assertEqual(response.status_code, 401)
+
+    def test_dentist_can_view_but_not_create_patients(self):
+        self.client.force_authenticate(user=self.dentist)
+        listing = self.client.get("/v1/patients/")
+        self.assertEqual(listing.status_code, 200)
+
+        created = self.client.post(
+            "/v1/patients/",
+            {"first_name": "New"},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 403)
+
+    def test_receptionist_cannot_access_inventory(self):
+        self.client.force_authenticate(user=self.receptionist)
+        response = self.client.get("/v1/inventory/items/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_clinic_admin_can_manage_inventory(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            "/v1/inventory/items/",
+            {"name": "Gloves"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_service_manage_is_admin_only(self):
+        self.client.force_authenticate(user=self.receptionist)
+        denied = self.client.post(
+            "/v1/services/",
+            {"name": "Cleaning"},
+            format="json",
+        )
+        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(self.client.get("/v1/services/").status_code, 200)
+
+        self.client.force_authenticate(user=self.admin)
+        allowed = self.client.post(
+            "/v1/services/",
+            {"name": "Cleaning"},
+            format="json",
+        )
+        self.assertEqual(allowed.status_code, 201)
+
+    def test_dentist_can_manage_clinical_records(self):
+        self.client.force_authenticate(user=self.dentist)
+        response = self.client.post(
+            "/v1/records/visits/",
+            {
+                "patient": self.patient.pk,
+                "dentist": self.dentist.pk,
+                "visit_date": timezone.localdate().isoformat(),
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_revenue_requires_reports_permission(self):
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
+        )
+
+        self.client.force_authenticate(user=self.receptionist)
+        self.assertEqual(
+            self.client.get("/v1/dashboard/summary/").status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get("/v1/dashboard/revenue/").status_code,
+            403,
+        )
+
+        self.client.force_authenticate(user=self.admin)
+        self.assertEqual(
+            self.client.get("/v1/dashboard/revenue/").status_code,
+            200,
+        )
+
+    def test_superuser_receives_all_permissions(self):
+        superuser = User.objects.create_superuser(
+            "root@provider.test",
+            "pw",
+            name="Root",
+        )
+        self.client.force_authenticate(user=superuser)
+        response = self.client.get("/v1/users/auth/me/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            len(response.data["permissions"]),
+            Permission.objects.count(),
+        )
+        self.assertIn("inventory-manage", response.data["permissions"])

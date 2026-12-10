@@ -19,6 +19,7 @@ from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
 class InventoryCategoryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "inventory"
     queryset = InventoryCategory.objects.all()
     serializer_class = InventoryCategorySerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -27,6 +28,8 @@ class InventoryCategoryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
 
 class InventoryItemViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "inventory"
+    permission_map = {"low_stock": "inventory-view"}
     queryset = InventoryItem.objects.select_related("category")
     serializer_class = InventoryItemSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -69,6 +72,7 @@ class StockTransactionViewSet(
     mixins.CreateModelMixin,
     viewsets.GenericViewSet,
 ):
+    module = "inventory"
     queryset = StockTransaction.objects.select_related(
         "item",
         "performed_by",

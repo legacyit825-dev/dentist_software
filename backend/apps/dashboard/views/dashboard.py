@@ -1,0 +1,47 @@
+"""Read-only dashboard endpoints."""
+
+from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.response import Response
+
+from apps.dashboard.services import stats
+from apps.utils.commons.mixins import ClinicScopedViewSetMixin
+
+
+class DashboardViewSet(ClinicScopedViewSetMixin, viewsets.GenericViewSet):
+    module = "dashboard"
+    permission_map = {
+        "summary": "dashboard-view",
+        "appointments": "dashboard-view",
+        "patients": "dashboard-view",
+        "revenue": "reports-view",
+    }
+
+    @action(detail=False, methods=["get"], url_path="summary")
+    def summary(self, request):
+        return Response(stats.summary(self.get_clinic(), request.user))
+
+    @action(detail=False, methods=["get"], url_path="revenue")
+    def revenue(self, request):
+        clinic = self.get_clinic()
+        if not stats.reports_allowed(clinic):
+            raise PermissionDenied(
+                "Revenue reporting is not included in your plan."
+            )
+        period = stats.resolve_period(request.query_params)
+        start, end = stats.resolve_range(request.query_params, period)
+        return Response(stats.revenue_series(clinic, start, end, period))
+
+    @action(detail=False, methods=["get"], url_path="appointments")
+    def appointments(self, request):
+        return Response(stats.appointment_overview(self.get_clinic()))
+
+    @action(detail=False, methods=["get"], url_path="patients")
+    def patients(self, request):
+        clinic = self.get_clinic()
+        period = stats.resolve_period(request.query_params)
+        start, end = stats.resolve_range(request.query_params, period)
+        return Response(
+            stats.patient_overview(clinic, start, end, period)
+        )

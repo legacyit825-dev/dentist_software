@@ -15,6 +15,7 @@ from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
 class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "appointments"
     queryset = Appointment.objects.select_related("patient", "dentist", "service")
     serializer_class = AppointmentSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -67,6 +68,7 @@ class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
 
 class QueueEntryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+    module = "appointments"
     queryset = QueueEntry.objects.select_related("patient", "appointment")
     serializer_class = QueueEntrySerializer
     filter_backends = [filters.OrderingFilter]

@@ -7,13 +7,20 @@ from rest_framework.response import Response
 
 from apps.notifications.models import Notification
 from apps.notifications.serializers.notifications import NotificationSerializer
+from apps.utils.commons.mixins import ModulePermissionMixin
 
 
 class NotificationViewSet(
+    ModulePermissionMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
+    module = "notifications"
+    permission_map = {
+        "read": "notifications-view",
+        "read_all": "notifications-view",
+    }
     queryset = Notification.objects.select_related("clinic", "user")
     serializer_class = NotificationSerializer
     filter_backends = [filters.OrderingFilter]
