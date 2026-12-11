@@ -1,7 +1,12 @@
 """Inventory endpoints."""
 
 from django.db import models
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import filters, mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -18,6 +23,34 @@ from apps.inventory.serializers.inventory import (
 )
 from apps.notifications.services.notifications import notify_low_stock
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin, PlanFeatureMixin
+from apps.utils.commons.query import (
+    parse_bool,
+    parse_choice,
+    parse_date_param,
+    parse_int,
+)
+
+ITEM_LIST_PARAMS = [
+    OpenApiParameter("category", OpenApiTypes.INT, required=False),
+    OpenApiParameter("is_active", OpenApiTypes.BOOL, required=False),
+    OpenApiParameter(
+        "low_stock",
+        OpenApiTypes.BOOL,
+        required=False,
+        description="Only items at or below reorder level.",
+    ),
+]
+TRANSACTION_LIST_PARAMS = [
+    OpenApiParameter("item", OpenApiTypes.INT, required=False),
+    OpenApiParameter(
+        "type",
+        str,
+        enum=StockTransaction.Type.values,
+        required=False,
+    ),
+    OpenApiParameter("from", OpenApiTypes.DATE, required=False),
+    OpenApiParameter("to", OpenApiTypes.DATE, required=False),
+]
 
 
 @extend_schema(tags=["Inventory"])
@@ -35,6 +68,7 @@ class InventoryCategoryViewSet(
     ordering_fields = ["name", "created_at"]
 
 
+@extend_schema_view(list=extend_schema(parameters=ITEM_LIST_PARAMS))
 @extend_schema(tags=["Inventory"])
 class InventoryItemViewSet(
     PlanFeatureMixin,
@@ -53,13 +87,16 @@ class InventoryItemViewSet(
     def get_queryset(self):
         queryset = super().get_queryset()
         params = self.request.query_params
-        if params.get("category"):
-            queryset = queryset.filter(category_id=params["category"])
-        if params.get("is_active") is not None:
-            queryset = queryset.filter(
-                is_active=params["is_active"].lower() in ("1", "true", "yes")
-            )
-        if params.get("low_stock") in ("1", "true", "yes"):
+
+        category = parse_int(params, "category")
+        is_active = parse_bool(params, "is_active")
+        low_stock = parse_bool(params, "low_stock")
+
+        if category is not None:
+            queryset = queryset.filter(category_id=category)
+        if is_active is not None:
+            queryset = queryset.filter(is_active=is_active)
+        if low_stock:
             queryset = queryset.filter(quantity__lte=models.F("reorder_level"))
         return queryset
 
@@ -83,6 +120,9 @@ class InventoryItemViewSet(
         return Response(serializer.data)
 
 
+@extend_schema_view(
+    list=extend_schema(parameters=TRANSACTION_LIST_PARAMS)
+)
 @extend_schema(tags=["Inventory"])
 class StockTransactionViewSet(
     PlanFeatureMixin,
@@ -105,14 +145,20 @@ class StockTransactionViewSet(
     def get_queryset(self):
         queryset = super().get_queryset()
         params = self.request.query_params
-        if params.get("item"):
-            queryset = queryset.filter(item_id=params["item"])
-        if params.get("type"):
-            queryset = queryset.filter(type=params["type"])
-        if params.get("from"):
-            queryset = queryset.filter(created_at__date__gte=params["from"])
-        if params.get("to"):
-            queryset = queryset.filter(created_at__date__lte=params["to"])
+
+        item = parse_int(params, "item")
+        type_ = parse_choice(params, "type", StockTransaction.Type.values)
+        date_from = parse_date_param(params, "from")
+        date_to = parse_date_param(params, "to")
+
+        if item is not None:
+            queryset = queryset.filter(item_id=item)
+        if type_:
+            queryset = queryset.filter(type=type_)
+        if date_from:
+            queryset = queryset.filter(created_at__date__gte=date_from)
+        if date_to:
+            queryset = queryset.filter(created_at__date__lte=date_to)
         return queryset
 
     def perform_create(self, serializer):

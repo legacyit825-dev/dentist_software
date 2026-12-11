@@ -1,7 +1,12 @@
 """Staff management endpoints."""
 
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -15,8 +20,20 @@ from apps.users.serializers.staff import (
     StaffSerializer,
 )
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin, ModulePermissionMixin
+from apps.utils.commons.query import parse_bool
+
+STAFF_LIST_PARAMS = [
+    OpenApiParameter(
+        "role",
+        str,
+        required=False,
+        description="Role slug, e.g. dentist.",
+    ),
+    OpenApiParameter("is_active", OpenApiTypes.BOOL, required=False),
+]
 
 
+@extend_schema_view(list=extend_schema(parameters=STAFF_LIST_PARAMS))
 @extend_schema(tags=["Staff"])
 class StaffViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "staff"
@@ -29,12 +46,14 @@ class StaffViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         params = self.request.query_params
-        if params.get("role"):
-            queryset = queryset.filter(role__slug=params["role"])
-        if params.get("is_active") is not None:
-            queryset = queryset.filter(
-                is_active=params["is_active"].lower() in ("1", "true", "yes")
-            )
+
+        role = params.get("role")
+        is_active = parse_bool(params, "is_active")
+
+        if role:
+            queryset = queryset.filter(role__slug=role)
+        if is_active is not None:
+            queryset = queryset.filter(is_active=is_active)
         return queryset
 
     def perform_create(self, serializer):

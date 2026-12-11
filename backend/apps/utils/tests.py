@@ -213,3 +213,49 @@ class ApiContractTests(TestCase):
         self.assertEqual(response.data["detail"], "Validation failed.")
         self.assertIn("email", response.data["errors"])
         self.assertIn("password", response.data["errors"])
+
+
+class QueryParameterTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Query Dental")
+        self.user = User.objects.create_user(
+            "front@query.test",
+            "pw",
+            name="Front Desk",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="receptionist"),
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_invalid_bool_is_rejected(self):
+        response = self.client.get("/v1/notifications/?is_read=maybe")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("is_read", response.data["errors"])
+
+    def test_invalid_date_is_rejected(self):
+        response = self.client.get("/v1/appointments/?date=not-a-date")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("date", response.data["errors"])
+
+    def test_invalid_int_is_rejected(self):
+        response = self.client.get("/v1/billing/?patient=abc")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("patient", response.data["errors"])
+
+    def test_invalid_choice_is_rejected(self):
+        response = self.client.get("/v1/billing/?status=nope")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("status", response.data["errors"])
+
+    def test_valid_filters_are_accepted(self):
+        response = self.client.get("/v1/appointments/?status=booked")
+        self.assertEqual(response.status_code, 200)
+        response = self.client.get("/v1/notifications/?is_read=false")
+        self.assertEqual(response.status_code, 200)
+
+    def test_schema_documents_query_parameters(self):
+        response = APIClient().get("/v1/schema/")
+        document = response.content.decode()
+        for name in ("low_stock", "is_read", "tooth_number", "date"):
+            self.assertIn(name, document)

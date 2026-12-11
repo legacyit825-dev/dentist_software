@@ -1,7 +1,13 @@
 """Appointment and queue endpoints."""
 
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+)
 from rest_framework import filters, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -15,6 +21,38 @@ from apps.appointments.serializers.appointments import (
 from apps.notifications.models import Notification
 from apps.notifications.services.notifications import notify_clinic_admins
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
+from apps.utils.commons.query import (
+    parse_choice,
+    parse_date_param,
+    parse_int,
+)
+
+APPOINTMENT_LIST_PARAMS = [
+    OpenApiParameter(
+        "status",
+        str,
+        enum=Appointment.Status.values,
+        required=False,
+    ),
+    OpenApiParameter(
+        "dentist",
+        OpenApiTypes.INT,
+        required=False,
+        description="Dentist user id.",
+    ),
+    OpenApiParameter(
+        "patient",
+        OpenApiTypes.INT,
+        required=False,
+        description="Patient id.",
+    ),
+    OpenApiParameter(
+        "date",
+        OpenApiTypes.DATE,
+        required=False,
+        description="Exact day (YYYY-MM-DD).",
+    ),
+]
 
 AppointmentTransitionRequest = inline_serializer(
     name="AppointmentTransitionRequest",
@@ -25,6 +63,9 @@ AppointmentTransitionRequest = inline_serializer(
 )
 
 
+@extend_schema_view(
+    list=extend_schema(parameters=APPOINTMENT_LIST_PARAMS)
+)
 @extend_schema(tags=["Appointments"])
 class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "appointments"
@@ -42,14 +83,20 @@ class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         params = self.request.query_params
-        if params.get("status"):
-            queryset = queryset.filter(status=params["status"])
-        if params.get("dentist"):
-            queryset = queryset.filter(dentist_id=params["dentist"])
-        if params.get("patient"):
-            queryset = queryset.filter(patient_id=params["patient"])
-        if params.get("date"):
-            queryset = queryset.filter(starts_at__date=params["date"])
+
+        status = parse_choice(params, "status", Appointment.Status.values)
+        dentist = parse_int(params, "dentist")
+        patient = parse_int(params, "patient")
+        date = parse_date_param(params, "date")
+
+        if status:
+            queryset = queryset.filter(status=status)
+        if dentist is not None:
+            queryset = queryset.filter(dentist_id=dentist)
+        if patient is not None:
+            queryset = queryset.filter(patient_id=patient)
+        if date:
+            queryset = queryset.filter(starts_at__date=date)
         return queryset
 
     def perform_create(self, serializer):
@@ -140,6 +187,17 @@ class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         return Response(self.get_serializer(appointment).data)
 
 
+QUEUE_LIST_PARAMS = [
+    OpenApiParameter(
+        "date",
+        OpenApiTypes.DATE,
+        required=False,
+        description="Queue day (YYYY-MM-DD). Defaults to today on create.",
+    ),
+]
+
+
+@extend_schema_view(list=extend_schema(parameters=QUEUE_LIST_PARAMS))
 @extend_schema(tags=["Appointments"])
 class QueueEntryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "appointments"
@@ -150,7 +208,7 @@ class QueueEntryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        date = self.request.query_params.get("date")
+        date = parse_date_param(self.request.query_params, "date")
         if date:
             queryset = queryset.filter(queue_date=date)
         return queryset

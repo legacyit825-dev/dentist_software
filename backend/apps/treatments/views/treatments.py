@@ -1,6 +1,12 @@
 """Treatment and follow-up endpoints."""
 
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+)
 from rest_framework import filters, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -13,6 +19,26 @@ from apps.treatments.serializers.treatments import (
     TreatmentSerializer,
 )
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
+from apps.utils.commons.query import parse_choice, parse_int
+
+TREATMENT_LIST_PARAMS = [
+    OpenApiParameter(
+        "status",
+        str,
+        enum=Treatment.Status.values,
+        required=False,
+    ),
+    OpenApiParameter("patient", OpenApiTypes.INT, required=False),
+    OpenApiParameter("dentist", OpenApiTypes.INT, required=False),
+]
+FOLLOW_UP_LIST_PARAMS = [
+    OpenApiParameter(
+        "status",
+        str,
+        enum=FollowUp.Status.values,
+        required=False,
+    ),
+]
 
 FollowUpTransitionRequest = inline_serializer(
     name="FollowUpTransitionRequest",
@@ -23,6 +49,9 @@ FollowUpTransitionRequest = inline_serializer(
 )
 
 
+@extend_schema_view(
+    list=extend_schema(parameters=TREATMENT_LIST_PARAMS)
+)
 @extend_schema(tags=["Treatments"])
 class TreatmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "treatments"
@@ -44,15 +73,23 @@ class TreatmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         params = self.request.query_params
-        if params.get("status"):
-            queryset = queryset.filter(status=params["status"])
-        if params.get("patient"):
-            queryset = queryset.filter(patient_id=params["patient"])
-        if params.get("dentist"):
-            queryset = queryset.filter(dentist_id=params["dentist"])
+
+        status = parse_choice(params, "status", Treatment.Status.values)
+        patient = parse_int(params, "patient")
+        dentist = parse_int(params, "dentist")
+
+        if status:
+            queryset = queryset.filter(status=status)
+        if patient is not None:
+            queryset = queryset.filter(patient_id=patient)
+        if dentist is not None:
+            queryset = queryset.filter(dentist_id=dentist)
         return queryset
 
 
+@extend_schema_view(
+    list=extend_schema(parameters=FOLLOW_UP_LIST_PARAMS)
+)
 @extend_schema(tags=["Treatments"])
 class FollowUpViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "treatments"
@@ -66,7 +103,11 @@ class FollowUpViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        status = self.request.query_params.get("status")
+        status = parse_choice(
+            self.request.query_params,
+            "status",
+            FollowUp.Status.values,
+        )
         if status:
             queryset = queryset.filter(status=status)
         return queryset

@@ -1,6 +1,11 @@
 """Clinical record endpoints."""
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import filters, viewsets
 
 from apps.records.models import Prescription, ToothRecord, Visit
@@ -10,8 +15,30 @@ from apps.records.serializers.records import (
     VisitSerializer,
 )
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
+from apps.utils.commons.query import parse_date_param, parse_int
+
+VISIT_LIST_PARAMS = [
+    OpenApiParameter("patient", OpenApiTypes.INT, required=False),
+    OpenApiParameter("dentist", OpenApiTypes.INT, required=False),
+    OpenApiParameter(
+        "date",
+        OpenApiTypes.DATE,
+        required=False,
+        description="Visit day (YYYY-MM-DD).",
+    ),
+]
+TOOTH_LIST_PARAMS = [
+    OpenApiParameter("patient", OpenApiTypes.INT, required=False),
+    OpenApiParameter("visit", OpenApiTypes.INT, required=False),
+    OpenApiParameter("tooth_number", OpenApiTypes.INT, required=False),
+]
+PRESCRIPTION_LIST_PARAMS = [
+    OpenApiParameter("patient", OpenApiTypes.INT, required=False),
+    OpenApiParameter("visit", OpenApiTypes.INT, required=False),
+]
 
 
+@extend_schema_view(list=extend_schema(parameters=VISIT_LIST_PARAMS))
 @extend_schema(tags=["Records"])
 class VisitViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "records"
@@ -30,15 +57,21 @@ class VisitViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         params = self.request.query_params
-        if params.get("patient"):
-            queryset = queryset.filter(patient_id=params["patient"])
-        if params.get("dentist"):
-            queryset = queryset.filter(dentist_id=params["dentist"])
-        if params.get("date"):
-            queryset = queryset.filter(visit_date=params["date"])
+
+        patient = parse_int(params, "patient")
+        dentist = parse_int(params, "dentist")
+        date = parse_date_param(params, "date")
+
+        if patient is not None:
+            queryset = queryset.filter(patient_id=patient)
+        if dentist is not None:
+            queryset = queryset.filter(dentist_id=dentist)
+        if date:
+            queryset = queryset.filter(visit_date=date)
         return queryset
 
 
+@extend_schema_view(list=extend_schema(parameters=TOOTH_LIST_PARAMS))
 @extend_schema(tags=["Records"])
 class ToothRecordViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "records"
@@ -50,12 +83,17 @@ class ToothRecordViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         params = self.request.query_params
-        if params.get("patient"):
-            queryset = queryset.filter(patient_id=params["patient"])
-        if params.get("visit"):
-            queryset = queryset.filter(visit_id=params["visit"])
-        if params.get("tooth_number"):
-            queryset = queryset.filter(tooth_number=params["tooth_number"])
+
+        patient = parse_int(params, "patient")
+        visit = parse_int(params, "visit")
+        tooth_number = parse_int(params, "tooth_number")
+
+        if patient is not None:
+            queryset = queryset.filter(patient_id=patient)
+        if visit is not None:
+            queryset = queryset.filter(visit_id=visit)
+        if tooth_number is not None:
+            queryset = queryset.filter(tooth_number=tooth_number)
         return queryset
 
     def perform_create(self, serializer):
@@ -65,6 +103,9 @@ class ToothRecordViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         )
 
 
+@extend_schema_view(
+    list=extend_schema(parameters=PRESCRIPTION_LIST_PARAMS)
+)
 @extend_schema(tags=["Records"])
 class PrescriptionViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "records"
@@ -85,8 +126,12 @@ class PrescriptionViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         params = self.request.query_params
-        if params.get("patient"):
-            queryset = queryset.filter(patient_id=params["patient"])
-        if params.get("visit"):
-            queryset = queryset.filter(visit_id=params["visit"])
+
+        patient = parse_int(params, "patient")
+        visit = parse_int(params, "visit")
+
+        if patient is not None:
+            queryset = queryset.filter(patient_id=patient)
+        if visit is not None:
+            queryset = queryset.filter(visit_id=visit)
         return queryset

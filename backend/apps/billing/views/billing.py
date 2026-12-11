@@ -1,7 +1,12 @@
 """Billing endpoints (invoices and payments)."""
 
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import MethodNotAllowed, ValidationError
@@ -12,8 +17,44 @@ from apps.billing.serializers.billing import InvoiceSerializer, PaymentSerialize
 from apps.notifications.models import Notification
 from apps.notifications.services.notifications import notify_clinic_admins
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
+from apps.utils.commons.query import (
+    parse_choice,
+    parse_date_param,
+    parse_int,
+)
+
+INVOICE_LIST_PARAMS = [
+    OpenApiParameter(
+        "status",
+        str,
+        enum=Invoice.Status.values,
+        required=False,
+    ),
+    OpenApiParameter("patient", OpenApiTypes.INT, required=False),
+    OpenApiParameter("visit", OpenApiTypes.INT, required=False),
+    OpenApiParameter("from", OpenApiTypes.DATE, required=False),
+    OpenApiParameter("to", OpenApiTypes.DATE, required=False),
+]
+PAYMENT_LIST_PARAMS = [
+    OpenApiParameter("invoice", OpenApiTypes.INT, required=False),
+    OpenApiParameter(
+        "status",
+        str,
+        enum=Payment.Status.values,
+        required=False,
+    ),
+    OpenApiParameter(
+        "method",
+        str,
+        enum=Payment.Method.values,
+        required=False,
+    ),
+]
 
 
+@extend_schema_view(
+    list=extend_schema(parameters=INVOICE_LIST_PARAMS)
+)
 @extend_schema(tags=["Billing"])
 class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "billing"
@@ -35,16 +76,23 @@ class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         params = self.request.query_params
-        if params.get("status"):
-            queryset = queryset.filter(status=params["status"])
-        if params.get("patient"):
-            queryset = queryset.filter(patient_id=params["patient"])
-        if params.get("visit"):
-            queryset = queryset.filter(visit_id=params["visit"])
-        if params.get("from"):
-            queryset = queryset.filter(issued_on__gte=params["from"])
-        if params.get("to"):
-            queryset = queryset.filter(issued_on__lte=params["to"])
+
+        status = parse_choice(params, "status", Invoice.Status.values)
+        patient = parse_int(params, "patient")
+        visit = parse_int(params, "visit")
+        date_from = parse_date_param(params, "from")
+        date_to = parse_date_param(params, "to")
+
+        if status:
+            queryset = queryset.filter(status=status)
+        if patient is not None:
+            queryset = queryset.filter(patient_id=patient)
+        if visit is not None:
+            queryset = queryset.filter(visit_id=visit)
+        if date_from:
+            queryset = queryset.filter(issued_on__gte=date_from)
+        if date_to:
+            queryset = queryset.filter(issued_on__lte=date_to)
         return queryset
 
     def perform_create(self, serializer):
@@ -115,6 +163,9 @@ class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         return Response(self.get_serializer(invoice).data)
 
 
+@extend_schema_view(
+    list=extend_schema(parameters=PAYMENT_LIST_PARAMS)
+)
 @extend_schema(tags=["Billing"])
 class PaymentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     module = "billing"
@@ -130,12 +181,17 @@ class PaymentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         params = self.request.query_params
-        if params.get("invoice"):
-            queryset = queryset.filter(invoice_id=params["invoice"])
-        if params.get("status"):
-            queryset = queryset.filter(status=params["status"])
-        if params.get("method"):
-            queryset = queryset.filter(method=params["method"])
+
+        invoice = parse_int(params, "invoice")
+        status = parse_choice(params, "status", Payment.Status.values)
+        method = parse_choice(params, "method", Payment.Method.values)
+
+        if invoice is not None:
+            queryset = queryset.filter(invoice_id=invoice)
+        if status:
+            queryset = queryset.filter(status=status)
+        if method:
+            queryset = queryset.filter(method=method)
         return queryset
 
     def perform_create(self, serializer):
