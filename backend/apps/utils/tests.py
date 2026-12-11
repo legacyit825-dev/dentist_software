@@ -97,6 +97,11 @@ class PermissionEnforcementTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_clinic_admin_can_manage_inventory(self):
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
+        )
         self.client.force_authenticate(user=self.admin)
         response = self.client.post(
             "/v1/inventory/items/",

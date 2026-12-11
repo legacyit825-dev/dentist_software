@@ -1,10 +1,12 @@
 from decimal import Decimal
 
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.clinics.models import Clinic
 from apps.inventory.models import InventoryItem, StockTransaction
+from apps.subscriptions.models import Plan, Subscription
 from apps.users.models import Role, User
 
 
@@ -18,6 +20,11 @@ class InventoryApiTests(TestCase):
             name="Store Keeper",
             clinic=self.clinic,
             role=Role.objects.get(slug="clinic-admin"),
+        )
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
         )
         self.client.force_authenticate(user=self.staff)
 
@@ -139,8 +146,21 @@ class InventoryApiTests(TestCase):
             clinic=other_clinic,
             role=Role.objects.get(slug="clinic-admin"),
         )
+        Subscription.objects.create(
+            clinic=other_clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
+        )
         self.client.force_authenticate(user=outsider)
 
         response = self.client.get("/v1/inventory/items/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 0)
+
+    def test_inventory_requires_plan_feature(self):
+        Subscription.objects.filter(clinic=self.clinic).update(
+            plan=Plan.objects.get(slug="basic")
+        )
+        response = self.client.get("/v1/inventory/items/")
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("plan", response.data["detail"].lower())

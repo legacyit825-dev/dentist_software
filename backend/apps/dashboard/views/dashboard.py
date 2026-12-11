@@ -67,12 +67,19 @@ class DashboardViewSet(ClinicScopedViewSetMixin, viewsets.GenericViewSet):
         start, end = stats.resolve_range(request.query_params, period)
         return Response(stats.revenue_series(clinic, start, end, period))
 
+    def _require_advanced_dashboard(self):
+        if stats.dashboard_level(self.get_clinic()) != "advanced":
+            raise PermissionDenied(
+                "This dashboard view is not included in your plan."
+            )
+
     @extend_schema(
         tags=["Dashboard"],
         responses=OpenApiTypes.OBJECT,
     )
     @action(detail=False, methods=["get"], url_path="appointments")
     def appointments(self, request):
+        self._require_advanced_dashboard()
         return Response(stats.appointment_overview(self.get_clinic()))
 
     @extend_schema(
@@ -82,6 +89,7 @@ class DashboardViewSet(ClinicScopedViewSetMixin, viewsets.GenericViewSet):
     )
     @action(detail=False, methods=["get"], url_path="patients")
     def patients(self, request):
+        self._require_advanced_dashboard()
         clinic = self.get_clinic()
         period = stats.resolve_period(request.query_params)
         start, end = stats.resolve_range(request.query_params, period)

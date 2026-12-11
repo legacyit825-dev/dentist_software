@@ -1,8 +1,10 @@
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.clinics.models import Clinic
 from apps.patients.models import Patient, PatientMedicalHistory
+from apps.subscriptions.models import Plan, Subscription
 from apps.users.models import Role, User
 
 
@@ -17,6 +19,11 @@ class PatientApiTests(TestCase):
             name="Staff",
             clinic=self.clinic,
             role=Role.objects.get(slug="receptionist"),
+        )
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="basic"),
+            starts_on=timezone.localdate(),
         )
         self.client.force_authenticate(user=self.user)
 
@@ -58,6 +65,36 @@ class PatientApiTests(TestCase):
         self.assertEqual(entry.patient, patient)
         self.assertEqual(entry.clinic, self.clinic)
         self.assertEqual(entry.recorded_by, self.user)
+
+    def test_patient_limit_is_enforced(self):
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.create(
+                slug="tiny",
+                name="Tiny",
+                max_staff=1,
+                max_patients=1,
+            ),
+            starts_on=timezone.localdate(),
+        )
+
+        first = self.client.post(
+            "/v1/patients/",
+            {"first_name": "First"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, 201)
+
+        second = self.client.post(
+            "/v1/patients/",
+            {"first_name": "Second"},
+            format="json",
+        )
+        self.assertEqual(second.status_code, 400)
+        self.assertEqual(
+            second.data["detail"],
+            "Your plan's patient limit has been reached.",
+        )
 
     def test_list_medical_history(self):
         patient = Patient.objects.create(clinic=self.clinic, first_name="John")

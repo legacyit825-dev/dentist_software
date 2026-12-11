@@ -3,6 +3,7 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.patients.models import Patient
@@ -10,6 +11,7 @@ from apps.patients.serializers.patients import (
     PatientMedicalHistorySerializer,
     PatientSerializer,
 )
+from apps.subscriptions.services.plans import can_add_patient
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
@@ -20,6 +22,14 @@ class PatientViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     serializer_class = PatientSerializer
     filter_backends = [filters.SearchFilter]
     search_fields = ["first_name", "last_name", "patient_code", "phone", "email"]
+
+    def perform_create(self, serializer):
+        clinic = self.get_clinic()
+        if not can_add_patient(clinic):
+            raise ValidationError(
+                {"detail": "Your plan's patient limit has been reached."}
+            )
+        serializer.save(clinic=clinic)
 
     @extend_schema(
         methods=["GET"],

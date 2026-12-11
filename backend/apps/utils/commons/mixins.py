@@ -32,6 +32,26 @@ class ModulePermissionMixin:
         return f"{self.module}-manage"
 
 
+class PlanFeatureMixin:
+    """Reject requests when the clinic's plan does not enable a feature."""
+
+    plan_feature: str | None = None
+    plan_feature_message = "This feature is not included in your clinic's plan."
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if not self.plan_feature:
+            return
+        if getattr(request.user, "is_superuser", False):
+            return
+
+        from apps.subscriptions.services.plans import plan_allows
+
+        clinic = getattr(request.user, "clinic", None)
+        if clinic is None or not plan_allows(clinic, self.plan_feature):
+            raise PermissionDenied(self.plan_feature_message)
+
+
 class ClinicScopedViewSetMixin(ModulePermissionMixin):
     """Scope querysets and creates to the requesting user's clinic."""
 

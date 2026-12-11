@@ -16,12 +16,17 @@ from apps.inventory.serializers.inventory import (
     InventoryItemSerializer,
     StockTransactionSerializer,
 )
-from apps.utils.commons.mixins import ClinicScopedViewSetMixin
+from apps.utils.commons.mixins import ClinicScopedViewSetMixin, PlanFeatureMixin
 
 
 @extend_schema(tags=["Inventory"])
-class InventoryCategoryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+class InventoryCategoryViewSet(
+    PlanFeatureMixin,
+    ClinicScopedViewSetMixin,
+    viewsets.ModelViewSet,
+):
     module = "inventory"
+    plan_feature = "inventory_enabled"
     queryset = InventoryCategory.objects.all()
     serializer_class = InventoryCategorySerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -30,8 +35,13 @@ class InventoryCategoryViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
 
 @extend_schema(tags=["Inventory"])
-class InventoryItemViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
+class InventoryItemViewSet(
+    PlanFeatureMixin,
+    ClinicScopedViewSetMixin,
+    viewsets.ModelViewSet,
+):
     module = "inventory"
+    plan_feature = "inventory_enabled"
     permission_map = {"low_stock": "inventory-view"}
     queryset = InventoryItem.objects.select_related("category")
     serializer_class = InventoryItemSerializer
@@ -74,6 +84,7 @@ class InventoryItemViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
 @extend_schema(tags=["Inventory"])
 class StockTransactionViewSet(
+    PlanFeatureMixin,
     ClinicScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -81,6 +92,7 @@ class StockTransactionViewSet(
     viewsets.GenericViewSet,
 ):
     module = "inventory"
+    plan_feature = "inventory_enabled"
     queryset = StockTransaction.objects.select_related(
         "item",
         "performed_by",
