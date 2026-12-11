@@ -13,6 +13,10 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
+API_DOCS_ENABLED = os.environ.get(
+    "API_DOCS_ENABLED",
+    "true" if DEBUG else "false",
+).lower() in ("1", "true", "yes")
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -148,12 +152,18 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Dentist App API",
     "DESCRIPTION": (
         "Multi-tenant dental clinic management API. "
-        "All endpoints are versioned under /v1/ and use JWT bearer auth."
+        "All endpoints are versioned under /v1/ and use JWT bearer auth. "
+        "Every non-2xx response returns "
+        '{"detail": string, "errors": object|null}; `errors` is a field map '
+        "for validation failures."
     ),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SORT_OPERATIONS": False,
+    "POSTPROCESSING_HOOKS": [
+        "apps.utils.commons.schema.add_error_responses",
+    ],
     "TAGS": [
         {"name": "Auth", "description": "JWT login, refresh, logout, profile."},
         {"name": "Clinic", "description": "Clinic profile, plans and subscription."},

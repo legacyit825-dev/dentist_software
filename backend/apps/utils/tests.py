@@ -1,6 +1,6 @@
 """Tests for cross-cutting middleware and permission behaviour."""
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -188,6 +188,23 @@ class ApiContractTests(TestCase):
     def test_swagger_ui_is_available(self):
         response = APIClient().get("/v1/docs/")
         self.assertEqual(response.status_code, 200)
+
+    def test_schema_documents_error_envelope(self):
+        response = APIClient().get("/v1/schema/")
+        self.assertIn(b"ErrorEnvelope", response.content)
+
+    @override_settings(API_DOCS_ENABLED=False)
+    def test_docs_can_be_disabled(self):
+        for path in ("/v1/schema/", "/v1/docs/", "/v1/redoc/"):
+            response = APIClient().get(path)
+            self.assertEqual(response.status_code, 404)
+
+    @override_settings(DEBUG=False)
+    def test_unmatched_route_uses_error_envelope(self):
+        response = APIClient().get("/v1/does-not-exist/")
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("detail", response.json())
+        self.assertIsNone(response.json()["errors"])
 
     def test_healthz_reports_ok(self):
         response = APIClient().get("/healthz/")
