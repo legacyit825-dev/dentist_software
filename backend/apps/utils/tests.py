@@ -1,13 +1,21 @@
 """Tests for cross-cutting middleware and permission behaviour."""
 
+from io import StringIO
+
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.appointments.models import Appointment, QueueEntry
+from apps.billing.models import Invoice, Payment
 from apps.clinics.models import Clinic
+from apps.inventory.models import InventoryItem
 from apps.patients.models import Patient
+from apps.records.models import Prescription, Visit
 from apps.services.models import Service
 from apps.subscriptions.models import Plan, Subscription
+from apps.treatments.models import Treatment
 from apps.users.models import Permission, Role, User
 
 
@@ -276,3 +284,84 @@ class QueryParameterTests(TestCase):
         document = response.content.decode()
         for name in ("low_stock", "is_read", "tooth_number", "date"):
             self.assertIn(name, document)
+
+
+class SeedDemoCommandTests(TestCase):
+    def _seed(self):
+        output = StringIO()
+        call_command("seed_demo", stdout=output)
+        return output.getvalue()
+
+    def test_seed_creates_demo_data(self):
+        output = self._seed()
+        self.assertIn("Demo data ready", output)
+        clinic = Clinic.objects.get(slug="demo-clinic")
+        self.assertEqual(clinic.users.count(), 3)
+        self.assertEqual(Service.objects.filter(clinic=clinic).count(), 4)
+        self.assertEqual(Patient.objects.filter(clinic=clinic).count(), 5)
+        self.assertEqual(Appointment.objects.filter(clinic=clinic).count(), 5)
+        self.assertEqual(InventoryItem.objects.filter(clinic=clinic).count(), 4)
+        self.assertTrue(
+            Subscription.objects.filter(
+                clinic=clinic,
+                status=Subscription.Status.ACTIVE,
+            ).exists()
+        )
+        self.assertTrue(Visit.objects.filter(clinic=clinic).exists())
+        self.assertTrue(Treatment.objects.filter(clinic=clinic).exists())
+        self.assertTrue(Prescription.objects.filter(clinic=clinic).exists())
+        self.assertTrue(Invoice.objects.filter(clinic=clinic).exists())
+        self.assertTrue(Payment.objects.filter(clinic=clinic).exists())
+
+    def test_seed_is_idempotent(self):
+        self._seed()
+        counts = (
+            Clinic.objects.count(),
+            User.objects.count(),
+            Service.objects.count(),
+            Patient.objects.count(),
+            Appointment.objects.count(),
+            QueueEntry.objects.count(),
+            InventoryItem.objects.count(),
+            Visit.objects.count(),
+            Treatment.objects.count(),
+            Prescription.objects.count(),
+            Invoice.objects.count(),
+            Payment.objects.count(),
+        )
+        self._seed()
+        self.assertEqual(
+            counts,
+            (
+                Clinic.objects.count(),
+                User.objects.count(),
+                Service.objects.count(),
+                Patient.objects.count(),
+                Appointment.objects.count(),
+                QueueEntry.objects.count(),
+                InventoryItem.objects.count(),
+                Visit.objects.count(),
+                Treatment.objects.count(),
+                Prescription.objects.count(),
+                Invoice.objects.count(),
+                Payment.objects.count(),
+            ),
+        )
+
+    def test_seed_sets_known_credentials_and_roles(self):
+        self._seed()
+        admin = User.objects.get(email="admin@demo.local")
+        self.assertTrue(admin.check_password("DemoPass123!"))
+        self.assertEqual(admin.role.slug, "clinic-admin")
+        self.assertTrue(
+            User.objects.filter(
+                email="dentist@demo.local",
+                role__slug="dentist",
+            ).exists()
+        )
+        self.assertTrue(
+            User.objects.filter(
+                email="reception@demo.local",
+                role__slug="receptionist",
+            ).exists()
+        )
