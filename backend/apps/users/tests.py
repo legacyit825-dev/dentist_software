@@ -1,3 +1,7 @@
+import re
+from urllib.parse import parse_qs, urlparse
+
+from django.core import mail
 from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
@@ -177,6 +181,133 @@ class PasswordApiTests(TestCase):
             format="json",
         )
         self.assertEqual(retry.status_code, 401)
+
+
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Reset Clinic")
+        self.user = User.objects.create_user(
+            "staff@reset.test",
+            "OldPass123!",
+            name="Reset Person",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="receptionist"),
+        )
+
+    def _request_reset(self, email="staff@reset.test"):
+        with self.settings(
+            EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
+        ):
+            response = self.client.post(
+                "/v1/users/auth/password-reset/",
+                {"email": email},
+                format="json",
+                REMOTE_ADDR="10.13.13.13",
+            )
+        return response
+
+    def _reset_parts(self):
+        body = mail.outbox[0].body
+        url = re.search(r"https?://\S+", body).group(0)
+        query = parse_qs(urlparse(url).query)
+        return query["uid"][0], query["token"][0]
+
+    def test_request_sends_email_for_known_user(self):
+        response = self._request_reset()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["staff@reset.test"])
+        self.assertIn("password", mail.outbox[0].subject.lower())
+
+    def test_request_is_generic_for_unknown_email(self):
+        response = self._request_reset("nobody@reset.test")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_confirm_sets_new_password(self):
+        self._request_reset()
+        uid, token = self._reset_parts()
+        response = self.client.post(
+            "/v1/users/auth/password-reset/confirm/",
+            {
+                "uid": uid,
+                "token": token,
+                "new_password": "BrandNewPass123!",
+            },
+            format="json",
+            REMOTE_ADDR="10.13.13.14",
+        )
+        self.assertEqual(response.status_code, 204)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("BrandNewPass123!"))
+
+    def test_confirm_revokes_refresh_tokens(self):
+        login = APIClient().post(
+            "/v1/users/auth/login/",
+            {"email": self.user.email, "password": "OldPass123!"},
+            format="json",
+            REMOTE_ADDR="10.13.13.15",
+        )
+        refresh = login.data["refresh"]
+
+        self._request_reset()
+        uid, token = self._reset_parts()
+        response = self.client.post(
+            "/v1/users/auth/password-reset/confirm/",
+            {
+                "uid": uid,
+                "token": token,
+                "new_password": "BrandNewPass123!",
+            },
+            format="json",
+            REMOTE_ADDR="10.13.13.14",
+        )
+        self.assertEqual(response.status_code, 204)
+
+        retry = APIClient().post(
+            "/v1/users/auth/token/refresh/",
+            {"refresh": refresh},
+            format="json",
+        )
+        self.assertEqual(retry.status_code, 401)
+
+    def test_confirm_rejects_invalid_token(self):
+        self._request_reset()
+        uid, _ = self._reset_parts()
+        response = self.client.post(
+            "/v1/users/auth/password-reset/confirm/",
+            {
+                "uid": uid,
+                "token": "invalid-token",
+                "new_password": "BrandNewPass123!",
+            },
+            format="json",
+            REMOTE_ADDR="10.13.13.14",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("non_field_errors", response.data["errors"])
+
+    def test_confirm_rejects_weak_password(self):
+        self._request_reset()
+        uid, token = self._reset_parts()
+        response = self.client.post(
+            "/v1/users/auth/password-reset/confirm/",
+            {"uid": uid, "token": token, "new_password": "123"},
+            format="json",
+            REMOTE_ADDR="10.13.13.14",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("new_password", response.data["errors"])
+
+    def test_reset_requests_are_throttled(self):
+        for _ in range(5):
+            response = self._request_reset("nobody@reset.test")
+            self.assertEqual(response.status_code, 200)
+        throttled = self._request_reset("nobody@reset.test")
+        self.assertEqual(throttled.status_code, 429)
+        self.assertIn("errors", throttled.data)
 
 
 class LoginThrottleTests(TestCase):

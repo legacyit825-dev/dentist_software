@@ -8,6 +8,8 @@ from apps.users.views.auth import (
     LoginView,
     LogoutView,
     MeView,
+    PasswordResetConfirmView,
+    PasswordResetRequestView,
     RefreshTokenView,
     VerifyTokenView,
 )
@@ -20,6 +22,16 @@ urlpatterns = [
         "auth/change-password/",
         ChangePasswordView.as_view(),
         name="auth-change-password",
+    ),
+    path(
+        "auth/password-reset/",
+        PasswordResetRequestView.as_view(),
+        name="auth-password-reset",
+    ),
+    path(
+        "auth/password-reset/confirm/",
+        PasswordResetConfirmView.as_view(),
+        name="auth-password-reset-confirm",
     ),
     path(
         "auth/token/refresh/",

@@ -18,6 +18,14 @@ API_DOCS_ENABLED = os.environ.get(
     "true" if DEBUG else "false",
 ).lower() in ("1", "true", "yes")
 
+FRONTEND_URL = os.environ.get(
+    "FRONTEND_URL",
+    "http://localhost:5173",
+).rstrip("/")
+PASSWORD_RESET_TIMEOUT = int(
+    os.environ.get("PASSWORD_RESET_TIMEOUT", 3600)
+)
+
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
@@ -145,6 +153,10 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.utils.commons.exceptions.api_exception_handler",
     "DEFAULT_THROTTLE_RATES": {
         "login": os.environ.get("LOGIN_THROTTLE_RATE", "10/min"),
+        "password-reset": os.environ.get(
+            "PASSWORD_RESET_THROTTLE_RATE",
+            "5/hour",
+        ),
     },
 }
 

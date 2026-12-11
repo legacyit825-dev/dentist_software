@@ -1,7 +1,11 @@
 """JWT authentication endpoints (login / refresh / logout / me)."""
 
+from django.conf import settings
 from django.contrib.auth import logout
 from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
@@ -16,12 +20,16 @@ from rest_framework_simplejwt.serializers import (
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
+from apps.users.models import User
 from apps.users.serializers.auth import (
     ChangePasswordSerializer,
     JWTPairSerializer,
     LoginResponseSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     UserSerializer,
 )
+from apps.utils.commons.emails import send_password_reset_email
 
 
 def _revoke_refresh_tokens(user):
@@ -42,6 +50,17 @@ LogoutRequestSerializer = inline_serializer(
         "refresh_token": serializers.CharField(required=False),
     },
 )
+
+PasswordResetResponseSerializer = inline_serializer(
+    name="PasswordResetResponse",
+    fields={"detail": serializers.CharField()},
+)
+
+
+def _password_reset_url(user):
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    return f"{settings.FRONTEND_URL}/reset-password?uid={uid}&token={token}"
 
 
 class LoginView(APIView):
@@ -99,6 +118,53 @@ class ChangePasswordView(APIView):
         user.set_password(serializer.validated_data["new_password"])
         user.save(update_fields=["password", "updated_at"])
         update_session_auth_hash(request, user)
+        _revoke_refresh_tokens(user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password-reset"
+
+    @extend_schema(
+        tags=["Auth"],
+        request=PasswordResetRequestSerializer,
+        responses={200: PasswordResetResponseSerializer},
+    )
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(
+            email__iexact=serializer.validated_data["email"],
+            is_active=True,
+        ).first()
+        if user:
+            send_password_reset_email(user, _password_reset_url(user))
+        return Response(
+            {
+                "detail": (
+                    "If that email is registered, a reset link has been sent."
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password-reset"
+
+    @extend_schema(
+        tags=["Auth"],
+        request=PasswordResetConfirmSerializer,
+        responses={204: None},
+    )
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
         _revoke_refresh_tokens(user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
