@@ -9,6 +9,8 @@ from rest_framework.response import Response
 
 from apps.billing.models import Invoice, Payment
 from apps.billing.serializers.billing import InvoiceSerializer, PaymentSerializer
+from apps.notifications.models import Notification
+from apps.notifications.services.notifications import notify_clinic_admins
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 
@@ -76,6 +78,12 @@ class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
             invoice.issued_on = timezone.localdate()
             update_fields.append("issued_on")
         invoice.save(update_fields=update_fields)
+        notify_clinic_admins(
+            invoice.clinic,
+            title=f"Invoice issued: {invoice.invoice_number}",
+            message=f"{invoice.patient} · total {invoice.total}",
+            type=Notification.Type.SYSTEM,
+        )
         return Response(self.get_serializer(invoice).data)
 
     @extend_schema(
@@ -98,6 +106,12 @@ class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
 
         invoice.status = Invoice.Status.CANCELLED
         invoice.save(update_fields=["status", "updated_at"])
+        notify_clinic_admins(
+            invoice.clinic,
+            title=f"Invoice cancelled: {invoice.invoice_number}",
+            message=f"{invoice.patient} · total {invoice.total}",
+            type=Notification.Type.SYSTEM,
+        )
         return Response(self.get_serializer(invoice).data)
 
 
@@ -125,9 +139,18 @@ class PaymentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
-        serializer.save(
+        payment = serializer.save(
             clinic=self.get_clinic(),
             received_by=self.request.user,
+        )
+        notify_clinic_admins(
+            payment.clinic,
+            title=f"Payment received: {payment.receipt_number}",
+            message=(
+                f"{payment.amount} via {payment.get_method_display()} "
+                f"for {payment.invoice.invoice_number}"
+            ),
+            type=Notification.Type.PAYMENT,
         )
 
     def destroy(self, request, *args, **kwargs):
@@ -144,6 +167,18 @@ class PaymentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
             )
         payment.status = new_status
         payment.save(update_fields=["status", "updated_at"])
+        notify_clinic_admins(
+            payment.clinic,
+            title=(
+                f"Payment {payment.get_status_display().lower()}: "
+                f"{payment.receipt_number}"
+            ),
+            message=(
+                f"{payment.amount} for "
+                f"{payment.invoice.invoice_number}"
+            ),
+            type=Notification.Type.PAYMENT,
+        )
         return Response(self.get_serializer(payment).data)
 
     @extend_schema(

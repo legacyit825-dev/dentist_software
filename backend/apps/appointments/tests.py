@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 
 from apps.appointments.models import Appointment, QueueEntry
 from apps.clinics.models import Clinic
+from apps.notifications.models import Notification
 from apps.patients.models import Patient
 from apps.services.models import Service
 from apps.users.models import Role, User
@@ -66,6 +67,51 @@ class AppointmentApiTests(TestCase):
         self.assertEqual(response.data["booked_by"], self.receptionist.pk)
         self.assertTrue(response.data["slug"])
 
+    def test_create_notifies_admins_and_dentist(self):
+        admin = User.objects.create_user(
+            "admin@alpha.test",
+            "pw",
+            name="Admin",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="clinic-admin"),
+        )
+        response = self.client.post(
+            "/v1/appointments/",
+            self._payload(),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+
+        notifications = Notification.objects.filter(
+            type=Notification.Type.APPOINTMENT
+        )
+        self.assertEqual(notifications.count(), 2)
+        self.assertEqual(
+            set(notifications.values_list("user_id", flat=True)),
+            {admin.pk, self.dentist.pk},
+        )
+
+    def test_transition_notifies(self):
+        appointment = Appointment.objects.create(
+            clinic=self.clinic,
+            patient=self.patient,
+            dentist=self.dentist,
+            starts_at=self.start,
+            ends_at=self.end,
+        )
+        response = self.client.post(
+            f"/v1/appointments/{appointment.pk}/transition/",
+            {"status": "confirmed"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+
+        notification = Notification.objects.get(
+            type=Notification.Type.APPOINTMENT
+        )
+        self.assertEqual(notification.user, self.dentist)
+        self.assertIn("confirmed", notification.title.lower())
+
     def test_ends_at_computed_from_service(self):
         payload = self._payload()
         payload.pop("ends_at")
@@ -109,6 +155,31 @@ class AppointmentApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         appointment.refresh_from_db()
         self.assertEqual(appointment.status, "confirmed")
+
+    def test_reschedule_notifies(self):
+        appointment = Appointment.objects.create(
+            clinic=self.clinic,
+            patient=self.patient,
+            dentist=self.dentist,
+            starts_at=self.start,
+            ends_at=self.end,
+        )
+        new_start = self.start + timedelta(hours=2)
+        response = self.client.patch(
+            f"/v1/appointments/{appointment.pk}/",
+            {
+                "starts_at": new_start.isoformat(),
+                "ends_at": (new_start + timedelta(minutes=30)).isoformat(),
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+
+        notification = Notification.objects.get(
+            type=Notification.Type.APPOINTMENT
+        )
+        self.assertEqual(notification.user, self.dentist)
+        self.assertIn("rescheduled", notification.title.lower())
 
     def test_invalid_transition_rejected(self):
         appointment = Appointment.objects.create(

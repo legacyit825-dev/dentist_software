@@ -12,6 +12,8 @@ from apps.appointments.serializers.appointments import (
     AppointmentSerializer,
     QueueEntrySerializer,
 )
+from apps.notifications.models import Notification
+from apps.notifications.services.notifications import notify_clinic_admins
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 
 AppointmentTransitionRequest = inline_serializer(
@@ -51,7 +53,47 @@ class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
-        serializer.save(clinic=self.get_clinic(), booked_by=self.request.user)
+        appointment = serializer.save(
+            clinic=self.get_clinic(),
+            booked_by=self.request.user,
+        )
+        self._notify(
+            appointment,
+            f"New appointment: {appointment.patient.first_name}",
+            (
+                f"{appointment.dentist.name} at "
+                f"{appointment.starts_at:%b %d, %Y %H:%M}"
+            ),
+        )
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        previous_start = instance.starts_at
+        previous_dentist_id = instance.dentist_id
+
+        appointment = serializer.save()
+
+        if (
+            appointment.starts_at != previous_start
+            or appointment.dentist_id != previous_dentist_id
+        ):
+            self._notify(
+                appointment,
+                f"Appointment rescheduled: {appointment.patient.first_name}",
+                (
+                    f"{appointment.dentist.name} at "
+                    f"{appointment.starts_at:%b %d, %Y %H:%M}"
+                ),
+            )
+
+    def _notify(self, appointment, title, message):
+        notify_clinic_admins(
+            appointment.clinic,
+            title=title,
+            message=message,
+            type=Notification.Type.APPOINTMENT,
+            extra_users=[appointment.dentist],
+        )
 
     @extend_schema(
         tags=["Appointments"],
@@ -78,6 +120,22 @@ class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         appointment.transition_to(
             new_status,
             request.data.get("cancel_reason", ""),
+        )
+        message = (
+            f"{appointment.dentist.name} · "
+            f"{appointment.starts_at:%b %d, %Y %H:%M}"
+        )
+        if new_status == Appointment.Status.CANCELLED:
+            reason = request.data.get("cancel_reason", "")
+            if reason:
+                message += f" · {reason}"
+        self._notify(
+            appointment,
+            (
+                f"Appointment {appointment.get_status_display().lower()}: "
+                f"{appointment.patient.first_name}"
+            ),
+            message,
         )
         return Response(self.get_serializer(appointment).data)
 

@@ -98,6 +98,18 @@ class NotificationApiTests(TestCase):
         self.assertEqual(len(created), 1)
         self.assertEqual(Notification.objects.get().user, self.admin)
 
+    def test_notify_clinic_admins_dedupes_extra_users(self):
+        created = notify_clinic_admins(
+            self.clinic,
+            title="Staff alert",
+            extra_users=[self.admin, self.receptionist],
+        )
+        self.assertEqual(len(created), 2)
+        self.assertEqual(
+            set(Notification.objects.values_list("user_id", flat=True)),
+            {self.admin.pk, self.receptionist.pk},
+        )
+
     def test_notify_low_stock(self):
         item = InventoryItem.objects.create(
             clinic=self.clinic,

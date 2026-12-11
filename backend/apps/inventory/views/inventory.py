@@ -16,6 +16,7 @@ from apps.inventory.serializers.inventory import (
     InventoryItemSerializer,
     StockTransactionSerializer,
 )
+from apps.notifications.services.notifications import notify_low_stock
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin, PlanFeatureMixin
 
 
@@ -115,7 +116,18 @@ class StockTransactionViewSet(
         return queryset
 
     def perform_create(self, serializer):
+        item = serializer.validated_data["item"]
+        quantity_before = item.quantity
+
         serializer.save(
             clinic=self.get_clinic(),
             performed_by=self.request.user,
         )
+
+        item.refresh_from_db()
+        if (
+            item.is_active
+            and quantity_before > item.reorder_level
+            and item.quantity <= item.reorder_level
+        ):
+            notify_low_stock(item)
