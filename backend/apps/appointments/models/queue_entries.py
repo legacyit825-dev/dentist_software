@@ -3,6 +3,7 @@
 from django.db import models
 from django.db.models import Max
 
+from apps.clinics.services.sequences import allocate_number
 from apps.utils.models.base_model import ClinicScopedModel
 
 
@@ -50,7 +51,8 @@ class QueueEntry(ClinicScopedModel):
             clinic=self.clinic,
             queue_date=self.queue_date,
         ).aggregate(value=Max("queue_number"))["value"]
-        return (highest or 0) + 1
+        key = f"queue:{self.queue_date.isoformat()}"
+        return allocate_number(self.clinic, key, start=highest or 0)
 
     def save(self, *args, **kwargs):
         if not self.queue_number:

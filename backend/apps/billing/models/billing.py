@@ -6,6 +6,7 @@ from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.clinics.services.sequences import allocate_number
 from apps.utils.models.base_model import (
     ClinicScopedModel,
     TimeStampedModel,
@@ -104,7 +105,8 @@ class Invoice(ClinicScopedModel):
             "invoice_number",
             prefix,
         )
-        return f"{prefix}{highest + 1:04d}"
+        value = allocate_number(self.clinic, "invoice", start=highest)
+        return f"{prefix}{value:04d}"
 
     def save(self, *args, **kwargs):
         if not self.invoice_number:
@@ -282,7 +284,8 @@ class Payment(ClinicScopedModel):
             "receipt_number",
             prefix,
         )
-        return f"{prefix}{highest + 1:04d}"
+        value = allocate_number(self.clinic, "receipt", start=highest)
+        return f"{prefix}{value:04d}"
 
     def save(self, *args, **kwargs):
         if not self.receipt_number:

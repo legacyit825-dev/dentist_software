@@ -259,6 +259,21 @@ class QueueApiTests(TestCase):
         self.assertEqual(first.queue_number, 1)
         self.assertEqual(second.queue_number, 2)
 
+    def test_queue_numbers_reset_per_day(self):
+        yesterday = timezone.localdate() - timedelta(days=1)
+        old = QueueEntry.objects.create(
+            clinic=self.clinic,
+            patient=self.patient,
+            queue_date=yesterday,
+        )
+        today = QueueEntry.objects.create(
+            clinic=self.clinic,
+            patient=self.patient,
+            queue_date=timezone.localdate(),
+        )
+        self.assertEqual(old.queue_number, 1)
+        self.assertEqual(today.queue_number, 1)
+
     def test_create_queue_entry_defaults_date(self):
         response = self.client.post(
             "/v1/appointments/queue/",

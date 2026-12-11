@@ -45,6 +45,13 @@ class PatientApiTests(TestCase):
         self.assertEqual(second.patient_code, "P-0002")
         self.assertEqual(other.patient_code, "P-0001")
 
+    def test_soft_deleted_patient_code_is_not_reused(self):
+        first = Patient.objects.create(clinic=self.clinic, first_name="Gone")
+        first.delete()
+        second = Patient.objects.create(clinic=self.clinic, first_name="New")
+        self.assertFalse(Patient.objects.filter(pk=first.pk).exists())
+        self.assertEqual(second.patient_code, "P-0002")
+
     def test_list_only_returns_own_clinic(self):
         Patient.objects.create(clinic=self.clinic, first_name="In")
         Patient.objects.create(clinic=self.other_clinic, first_name="Out")
