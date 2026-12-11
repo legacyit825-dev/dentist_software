@@ -156,6 +156,7 @@ SPECTACULAR_SETTINGS = {
     "SORT_OPERATIONS": False,
     "TAGS": [
         {"name": "Auth", "description": "JWT login, refresh, logout, profile."},
+        {"name": "Clinic", "description": "Clinic profile, plans and subscription."},
         {"name": "Staff", "description": "Clinic staff accounts and roles."},
         {"name": "Patients", "description": "Patients and medical history."},
         {"name": "Appointments", "description": "Appointments and live queue."},
