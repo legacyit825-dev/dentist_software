@@ -9,6 +9,7 @@ from apps.users.views.invitations import (
 )
 from apps.users.views.auth import (
     ChangePasswordView,
+    GoogleLoginView,
     LoginView,
     LogoutView,
     MeView,
@@ -21,6 +22,7 @@ from apps.users.views.auth import (
 
 urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="auth-login"),
+    path("auth/google/", GoogleLoginView.as_view(), name="auth-google"),
     path("auth/signup/", SignupView.as_view(), name="auth-signup"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/me/", MeView.as_view(), name="auth-me"),

@@ -63,6 +63,12 @@ class User(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
     is_active = models.BooleanField(default=True)
     is_platform_admin = models.BooleanField(default=False)
     is_staff = models.BooleanField(default=False)
+    google_sub = models.CharField(
+        max_length=255,
+        unique=True,
+        null=True,
+        blank=True,
+    )
 
     objects = UserManager()
     all_objects = models.Manager()

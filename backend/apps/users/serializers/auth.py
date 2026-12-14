@@ -177,6 +177,13 @@ class SignupSerializer(serializers.Serializer):
         return user, clinic, subscription
 
 
+class GoogleLoginSerializer(serializers.Serializer):
+    id_token = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+    )
+
+
 class PlatformLoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, trim_whitespace=False)
