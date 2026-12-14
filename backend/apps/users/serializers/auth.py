@@ -1,14 +1,22 @@
 """Authentication and user serializers."""
 
+from datetime import timedelta
+
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
+from django.db import transaction
+from django.utils import timezone
 from django.utils.http import urlsafe_base64_decode
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from apps.users.models import User
+from apps.clinics.models import Clinic
+from apps.subscriptions.models import Plan, Subscription
+from apps.users.models import Role, User
 
 
 class ClinicLiteSerializer(serializers.Serializer):
@@ -44,6 +52,7 @@ class UserSerializer(serializers.ModelSerializer):
             "is_active",
             "is_staff",
             "is_superuser",
+            "is_platform_admin",
         )
         read_only_fields = (
             "id",
@@ -55,6 +64,7 @@ class UserSerializer(serializers.ModelSerializer):
             "is_active",
             "is_staff",
             "is_superuser",
+            "is_platform_admin",
         )
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
@@ -93,6 +103,95 @@ class ChangePasswordSerializer(serializers.Serializer):
                 "Current password is incorrect."
             )
         return value
+
+
+class SignupSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(
+        write_only=True,
+        validators=[validate_password],
+    )
+    name = serializers.CharField(max_length=150)
+    clinic_name = serializers.CharField(max_length=200)
+    clinic_phone = serializers.CharField(
+        max_length=30,
+        required=False,
+        allow_blank=True,
+    )
+    clinic_address = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+    )
+
+    def validate_email(self, value):
+        if User.all_objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError(
+                "An account with this email already exists."
+            )
+        return value
+
+    def validate(self, attrs):
+        plan = Plan.objects.filter(slug="basic", is_active=True).first()
+        if plan is None:
+            raise serializers.ValidationError(
+                "The basic trial plan is not available."
+            )
+        try:
+            role = Role.objects.get(slug="clinic-admin")
+        except Role.DoesNotExist:
+            raise serializers.ValidationError(
+                "The clinic admin role is not configured."
+            )
+        attrs["plan"] = plan
+        attrs["role"] = role
+        return attrs
+
+    def create(self, validated_data):
+        with transaction.atomic():
+            clinic = Clinic.objects.create(
+                name=validated_data["clinic_name"],
+                phone=validated_data.get("clinic_phone", ""),
+                address=validated_data.get("clinic_address", ""),
+                email=validated_data["email"],
+            )
+            user = User.objects.create_user(
+                validated_data["email"],
+                validated_data["password"],
+                name=validated_data["name"],
+                clinic=clinic,
+                role=validated_data["role"],
+            )
+            today = timezone.localdate()
+            subscription = Subscription.objects.create(
+                clinic=clinic,
+                plan=validated_data["plan"],
+                billing_cycle=Subscription.BillingCycle.MONTHLY,
+                price_paid=0,
+                starts_on=today,
+                ends_on=today + timedelta(
+                    days=settings.FREE_TRIAL_DAYS
+                ),
+                status=Subscription.Status.TRIALING,
+            )
+        return user, clinic, subscription
+
+
+class PlatformLoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        user = authenticate(
+            request=request,
+            email=attrs["email"],
+            password=attrs["password"],
+        )
+        if user is None or not user.is_platform_admin:
+            raise AuthenticationFailed("Invalid platform credentials.")
+        attrs["user"] = user
+        return attrs
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):

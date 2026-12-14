@@ -3,14 +3,36 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from apps.users.models import Permission, Role, RolePermission, User
+from apps.users.models import (
+    Invitation,
+    Permission,
+    Role,
+    RolePermission,
+    User,
+    UserPermissionOverride,
+)
 
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     ordering = ("email",)
-    list_display = ("email", "name", "clinic", "role", "is_active", "is_staff")
-    list_filter = ("is_active", "is_staff", "is_superuser", "clinic", "role")
+    list_display = (
+        "email",
+        "name",
+        "clinic",
+        "role",
+        "is_active",
+        "is_staff",
+        "is_platform_admin",
+    )
+    list_filter = (
+        "is_active",
+        "is_staff",
+        "is_superuser",
+        "is_platform_admin",
+        "clinic",
+        "role",
+    )
     search_fields = ("email", "name", "phone")
     readonly_fields = ("created_at", "updated_at", "deleted_at", "last_login")
     fieldsets = (
@@ -36,6 +58,7 @@ class UserAdmin(BaseUserAdmin):
                     "is_active",
                     "is_staff",
                     "is_superuser",
+                    "is_platform_admin",
                     "groups",
                     "user_permissions",
                 )
@@ -78,3 +101,24 @@ class PermissionAdmin(admin.ModelAdmin):
 class RolePermissionAdmin(admin.ModelAdmin):
     list_display = ("role", "permission")
     list_filter = ("role",)
+
+
+@admin.register(Invitation)
+class InvitationAdmin(admin.ModelAdmin):
+    list_display = ("email", "clinic", "role", "status", "expires_at")
+    list_filter = ("status", "clinic", "role")
+    search_fields = ("email", "name")
+    readonly_fields = (
+        "token",
+        "accepted_at",
+        "accepted_by",
+        "created_at",
+        "updated_at",
+    )
+
+
+@admin.register(UserPermissionOverride)
+class UserPermissionOverrideAdmin(admin.ModelAdmin):
+    list_display = ("user", "permission", "effect")
+    list_filter = ("effect", "permission__module")
+    search_fields = ("user__email", "permission__slug")

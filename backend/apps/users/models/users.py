@@ -61,6 +61,7 @@ class User(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
     license_number = models.CharField(max_length=100, blank=True)
     last_login = models.DateTimeField(null=True, blank=True, db_column="last_login_at")
     is_active = models.BooleanField(default=True)
+    is_platform_admin = models.BooleanField(default=False)
     is_staff = models.BooleanField(default=False)
 
     objects = UserManager()
@@ -102,6 +103,12 @@ class User(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
             )
         else:
             slugs = set()
+
+        for override in self.permission_overrides.select_related("permission"):
+            if override.effect == "allow":
+                slugs.add(override.permission.slug)
+            else:
+                slugs.discard(override.permission.slug)
 
         self._permission_slugs_cache = slugs
         return slugs

@@ -40,6 +40,11 @@ class Plan(BaseModel):
     max_patients = models.PositiveIntegerField(
         null=True, blank=True, help_text="NULL = unlimited"
     )
+    max_visits_per_month = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Clinical visits per calendar month. NULL = unlimited.",
+    )
 
     sms_enabled = models.BooleanField(default=False)
     followup_reminders = models.BooleanField(default=False)

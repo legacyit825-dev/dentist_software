@@ -14,7 +14,7 @@ def get_active_subscription(clinic, on_date=None):
     return (
         Subscription.objects.filter(
             clinic=clinic,
-            status=Subscription.Status.ACTIVE,
+            status__in=Subscription.ACTIVE_STATUSES,
         )
         .filter(Q(ends_on__isnull=True) | Q(ends_on__gte=on_date))
         .select_related("plan")
@@ -52,16 +52,54 @@ def within_limit(clinic, limit, current_count, on_date=None):
 
 
 def can_add_staff(clinic, on_date=None):
-    """True when the clinic can add another staff account."""
-    from apps.users.models import User
+    """True when the clinic can reserve another staff seat."""
+    from apps.users.models import Invitation, User
 
-    count = User.objects.filter(clinic=clinic).count()
+    count = User.objects.filter(
+        clinic=clinic,
+        is_active=True,
+    ).count()
+    count += Invitation.objects.filter(
+        clinic=clinic,
+        status=Invitation.Status.PENDING,
+        expires_at__gt=timezone.now(),
+    ).count()
     return within_limit(clinic, "max_staff", count, on_date)
 
 
 def can_add_patient(clinic, on_date=None):
-    """True when the clinic can add another patient record."""
+    """True when the clinic can add another active patient profile."""
     from apps.patients.models import Patient
 
-    count = Patient.objects.filter(clinic=clinic).count()
+    count = Patient.objects.filter(
+        clinic=clinic,
+        is_active=True,
+    ).count()
     return within_limit(clinic, "max_patients", count, on_date)
+
+
+def monthly_visit_count(clinic, on_date=None):
+    """Number of clinical visits recorded in the current calendar month."""
+    from apps.records.models import Visit
+
+    on_date = on_date or timezone.localdate()
+    return Visit.objects.filter(
+        clinic=clinic,
+        visit_date__year=on_date.year,
+        visit_date__month=on_date.month,
+    ).count()
+
+
+def can_add_visit(clinic, on_date=None):
+    """True when the clinic has clinical-record quota left this month.
+
+    Clinics without an active subscription are not blocked here; visit quotas
+    apply to plans that define a limit. ``None`` on the plan means unlimited.
+    """
+    plan = get_active_plan(clinic, on_date)
+    if plan is None:
+        return True
+    limit = plan.max_visits_per_month
+    if limit is None:
+        return True
+    return monthly_visit_count(clinic, on_date) < limit

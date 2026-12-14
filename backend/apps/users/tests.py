@@ -1,15 +1,16 @@
 import re
+from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 from django.core import mail
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.clinics.models import Clinic
 from apps.subscriptions.models import Plan, Subscription
-from apps.users.models import Role, User
+from apps.users.models import Invitation, Role, User
 
 
 class AuthEndpointsTests(TestCase):
@@ -471,4 +472,231 @@ class StaffApiTests(TestCase):
         self.client.force_authenticate(user=self.dentist)
         denied = self.client.get("/v1/users/roles/")
         self.assertEqual(denied.status_code, 403)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
+)
+class SignupTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.payload = {
+            "email": "owner@newclinic.test",
+            "password": "StrongPass123!",
+            "name": "New Owner",
+            "clinic_name": "New Clinic Dental",
+            "clinic_phone": "555-0100",
+            "clinic_address": "1 Main St",
+        }
+
+    def test_signup_creates_clinic_admin_and_trial(self):
+        response = self.client.post(
+            "/v1/users/auth/signup/",
+            self.payload,
+            format="json",
+            REMOTE_ADDR="10.20.0.1",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+
+        user = User.objects.get(email="owner@newclinic.test")
+        self.assertEqual(user.clinic.name, "New Clinic Dental")
+        self.assertEqual(user.role.slug, "clinic-admin")
+        self.assertTrue(user.check_password("StrongPass123!"))
+
+        subscription = Subscription.objects.get(clinic=user.clinic)
+        self.assertEqual(subscription.status, Subscription.Status.TRIALING)
+        self.assertEqual(subscription.plan.slug, "basic")
+        self.assertEqual(subscription.price_paid, 0)
+        self.assertEqual(
+            subscription.ends_on,
+            timezone.localdate() + timedelta(days=7),
+        )
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_signup_rejects_duplicate_email(self):
+        User.objects.create_user(
+            "owner@newclinic.test",
+            "pw",
+            name="Existing",
+        )
+        response = self.client.post(
+            "/v1/users/auth/signup/",
+            self.payload,
+            format="json",
+            REMOTE_ADDR="10.20.0.2",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("email", response.data["errors"])
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
+)
+class InvitationTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        mail.outbox.clear()
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Invite Clinic")
+        self.admin = User.objects.create_user(
+            "admin@invite.test",
+            "pw",
+            name="Admin",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="clinic-admin"),
+        )
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
+        )
+        self.client.force_authenticate(user=self.admin)
+        self.role = Role.objects.get(slug="dentist")
+
+    def _invite(self, **overrides):
+        payload = {
+            "email": "invitee@invite.test",
+            "name": "Invitee",
+            "role": self.role.pk,
+        }
+        payload.update(overrides)
+        return self.client.post(
+            "/v1/users/invitations/",
+            payload,
+            format="json",
+        )
+
+    def test_create_list_resend_revoke_invitation(self):
+        response = self._invite()
+        self.assertEqual(response.status_code, 201)
+        invitation = Invitation.objects.get(email="invitee@invite.test")
+        self.assertEqual(invitation.clinic, self.clinic)
+        self.assertEqual(invitation.invited_by, self.admin)
+        self.assertEqual(len(mail.outbox), 1)
+
+        listing = self.client.get("/v1/users/invitations/")
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(listing.data["count"], 1)
+
+        resent = self.client.post(
+            f"/v1/users/invitations/{invitation.pk}/resend/",
+            format="json",
+        )
+        self.assertEqual(resent.status_code, 200)
+        self.assertEqual(len(mail.outbox), 2)
+
+        revoked = self.client.post(
+            f"/v1/users/invitations/{invitation.pk}/revoke/",
+            format="json",
+        )
+        self.assertEqual(revoked.status_code, 200)
+        invitation.refresh_from_db()
+        self.assertEqual(invitation.status, Invitation.Status.REVOKED)
+
+    def test_preview_and_accept_invitation(self):
+        invitation = Invitation.objects.create(
+            clinic=self.clinic,
+            email="invitee@invite.test",
+            name="Invitee",
+            role=self.role,
+            invited_by=self.admin,
+            expires_at=timezone.now() + timedelta(days=7),
+            permission_overrides={"patients-manage": "deny"},
+        )
+        preview = APIClient().get(
+            "/v1/users/invitations/preview/",
+            {"token": invitation.token},
+        )
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.data["clinic"]["name"], "Invite Clinic")
+
+        accepted = APIClient().post(
+            "/v1/users/invitations/accept/",
+            {
+                "token": invitation.token,
+                "name": "Accepted User",
+                "password": "StrongPass123!",
+            },
+            format="json",
+            REMOTE_ADDR="10.30.0.1",
+        )
+        self.assertEqual(accepted.status_code, 200)
+        self.assertIn("access", accepted.data)
+
+        user = User.objects.get(email="invitee@invite.test")
+        self.assertEqual(user.name, "Accepted User")
+        self.assertEqual(user.clinic, self.clinic)
+        self.assertEqual(user.role.slug, "dentist")
+        self.assertFalse(user.has_clinic_permission("patients-manage"))
+        self.assertTrue(user.has_clinic_permission("patients-view"))
+
+        invitation.refresh_from_db()
+        self.assertEqual(invitation.status, Invitation.Status.ACCEPTED)
+        self.assertEqual(invitation.accepted_by, user)
+
+        login = APIClient().post(
+            "/v1/users/auth/login/",
+            {"email": "invitee@invite.test", "password": "StrongPass123!"},
+            format="json",
+            REMOTE_ADDR="10.30.0.2",
+        )
+        self.assertEqual(login.status_code, 200)
+
+    def test_accept_rejects_expired_invitation(self):
+        invitation = Invitation.objects.create(
+            clinic=self.clinic,
+            email="late@invite.test",
+            role=self.role,
+            invited_by=self.admin,
+            expires_at=timezone.now() - timedelta(hours=1),
+        )
+        response = APIClient().post(
+            "/v1/users/invitations/accept/",
+            {
+                "token": invitation.token,
+                "password": "StrongPass123!",
+            },
+            format="json",
+            REMOTE_ADDR="10.30.0.3",
+        )
+        self.assertEqual(response.status_code, 400)
+        invitation.refresh_from_db()
+        self.assertEqual(invitation.status, Invitation.Status.EXPIRED)
+
+    def test_pending_invitations_count_toward_staff_limit(self):
+        basic = Plan.objects.get(slug="basic")
+        Subscription.objects.filter(clinic=self.clinic).update(plan=basic)
+        first = self._invite(email="one@invite.test")
+        self.assertEqual(first.status_code, 201)
+        second = self._invite(email="two@invite.test")
+        self.assertEqual(second.status_code, 201)
+        blocked = self._invite(email="three@invite.test")
+        self.assertEqual(blocked.status_code, 400)
+
+    def test_staff_permission_overrides_are_applied(self):
+        created = self.client.post(
+            "/v1/users/staff/",
+            {
+                "email": "override@invite.test",
+                "name": "Override User",
+                "role": self.role.pk,
+                "password": "StrongPass123!",
+                "permission_overrides": {
+                    "patients-manage": "deny",
+                    "billing-view": "allow",
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        user = User.objects.get(email="override@invite.test")
+        self.assertFalse(user.has_clinic_permission("patients-manage"))
+        self.assertTrue(user.has_clinic_permission("billing-view"))
+        self.assertEqual(
+            created.data["permission_overrides"],
+            {"patients-manage": "deny", "billing-view": "allow"},
+        )
 

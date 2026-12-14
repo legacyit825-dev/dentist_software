@@ -100,6 +100,10 @@ The command is idempotent and can be run again safely. Default accounts:
 | Clinic admin | `admin@demo.local` | `DemoPass123!` |
 | Dentist | `dentist@demo.local` | `DemoPass123!` |
 | Receptionist | `reception@demo.local` | `DemoPass123!` |
+| Platform admin | `platform@demo.local` | `DemoPass123!` |
+
+The platform admin logs in at `POST /v1/platform/auth/login/`, not through the
+normal clinic login endpoint.
 
 
 ### 7. Start the development server
@@ -142,6 +146,11 @@ mode disabled.
 | `FRONTEND_URL` | `http://localhost:5173` | Base URL used in password reset emails |
 | `PASSWORD_RESET_TIMEOUT` | `3600` | Reset token lifetime in seconds |
 | `PASSWORD_RESET_THROTTLE_RATE` | `5/hour` | Reset request rate limit |
+| `FREE_TRIAL_DAYS` | `7` | Basic-plan trial length for self-service signup |
+| `INVITATION_TTL_DAYS` | `7` | Staff invitation lifetime |
+| `SIGNUP_THROTTLE_RATE` | `5/hour` | Signup rate limit per IP |
+| `PLATFORM_LOGIN_THROTTLE_RATE` | `5/min` | Platform login rate limit per IP |
+| `INVITATION_ACCEPT_THROTTLE_RATE` | `10/hour` | Invitation acceptance rate limit |
 | `EMAIL_BACKEND` | console backend | Use SMTP values below in production |
 | `EMAIL_HOST` / `EMAIL_PORT` | empty / `587` | SMTP server |
 | `EMAIL_USE_TLS` | `True` | SMTP TLS |
@@ -193,16 +202,58 @@ POST  /v1/users/auth/password-reset/confirm/
 
 ## Clinic Onboarding
 
-There is no public signup. Create clinics and staff through the Django admin or
-the staff API:
+Clinics can self-register and receive a 7-day Basic trial:
 
-1. Create a clinic in `/admin/`.
-2. Create a user with the `clinic-admin` role for that clinic.
-3. Create an active subscription for the clinic.
-4. Access `POST /v1/users/staff/` to add more staff.
+```http
+POST /v1/users/auth/signup/
+Content-Type: application/json
 
-Patient, inventory, staff and dashboard limits are controlled by the active
-subscription plan.
+{
+  "email": "owner@clinic.test",
+  "password": "StrongPass123!",
+  "name": "Clinic Owner",
+  "clinic_name": "Bright Smiles Dental",
+  "clinic_phone": "555-0100",
+  "clinic_address": "1 Main St"
+}
+```
+
+The response contains access/refresh tokens. The clinic admin inherits the
+clinic's plan entitlements; staff have no separate subscription. Plan limits
+cover active staff, active patient profiles and clinical visits per calendar
+month. Pending invitations count against the staff limit.
+
+Staff invitations:
+
+```text
+GET    /v1/users/invitations/
+POST   /v1/users/invitations/
+GET    /v1/users/invitations/preview/?token=...
+POST   /v1/users/invitations/accept/
+POST   /v1/users/invitations/{id}/resend/
+POST   /v1/users/invitations/{id}/revoke/
+DELETE /v1/users/invitations/{id}/
+```
+
+Clinic admins may also create staff directly with `POST /v1/users/staff/`.
+Both flows accept `permission_overrides`, a map of permission slug to
+`allow` or `deny`, applied on top of the role template.
+
+## Platform Administration
+
+Platform administrators are internal users with `is_platform_admin=True`.
+Create one with:
+
+```bash
+python manage.py create_platform_admin platform@example.com \
+  --name "Platform Admin" \
+  --password "StrongPass123!"
+```
+
+They log in only through `POST /v1/platform/auth/login/`; normal clinic login
+rejects platform accounts. Platform APIs live under `/v1/platform/` and cover
+plans, clinics, subscriptions, users, global read-only records and the audit
+log. Mutations to plans, clinics and subscriptions are audited.
 
 ## API Conventions
 

@@ -8,6 +8,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -27,9 +28,15 @@ from apps.users.serializers.auth import (
     LoginResponseSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
+    PlatformLoginSerializer,
+    SignupSerializer,
     UserSerializer,
 )
-from apps.utils.commons.emails import send_password_reset_email
+from apps.users.services.tokens import issue_token_pair
+from apps.utils.commons.emails import (
+    send_password_reset_email,
+    send_welcome_email,
+)
 
 
 def _revoke_refresh_tokens(user):
@@ -80,7 +87,54 @@ class LoginView(APIView):
             context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
+        if serializer.user.is_platform_admin:
+            raise PermissionDenied("Use the platform login endpoint.")
         return Response(serializer.validated_data, status=status.HTTP_200_OK)
+
+
+class SignupView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "signup"
+    serializer_class = SignupSerializer
+
+    @extend_schema(
+        tags=["Auth"],
+        request=SignupSerializer,
+        responses={201: LoginResponseSerializer},
+    )
+    def post(self, request):
+        serializer = SignupSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user, clinic, subscription = serializer.save()
+        send_welcome_email(user, subscription.ends_on)
+        return Response(
+            issue_token_pair(user),
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PlatformLoginView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "platform-login"
+    serializer_class = PlatformLoginSerializer
+
+    @extend_schema(
+        tags=["Platform Auth"],
+        request=PlatformLoginSerializer,
+        responses={200: LoginResponseSerializer},
+    )
+    def post(self, request):
+        serializer = PlatformLoginSerializer(
+            data=request.data,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        return Response(
+            issue_token_pair(serializer.validated_data["user"]),
+            status=status.HTTP_200_OK,
+        )
 
 
 class LogoutView(APIView):

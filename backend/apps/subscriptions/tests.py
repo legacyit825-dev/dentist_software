@@ -5,9 +5,12 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.clinics.models import Clinic
+from apps.patients.models import Patient
+from apps.records.models import Visit
 from apps.subscriptions.models import Plan, Subscription
 from apps.subscriptions.services import (
     can_add_staff,
+    can_add_visit,
     get_active_plan,
     plan_allows,
     plan_limit,
@@ -27,6 +30,7 @@ class PlanSeedTests(TestCase):
         basic = Plan.objects.get(slug="basic")
         self.assertEqual(basic.max_staff, 3)
         self.assertEqual(basic.max_patients, 1000)
+        self.assertEqual(basic.max_visits_per_month, 100)
         self.assertFalse(basic.sms_enabled)
         self.assertFalse(basic.inventory_enabled)
         self.assertEqual(basic.dashboard_level, "basic")
@@ -34,6 +38,7 @@ class PlanSeedTests(TestCase):
 
         pro = Plan.objects.get(slug="pro")
         self.assertEqual(pro.max_staff, 10)
+        self.assertEqual(pro.max_visits_per_month, 1000)
         self.assertTrue(pro.sms_enabled)
         self.assertTrue(pro.inventory_enabled)
         self.assertTrue(pro.staff_alerts_enabled)
@@ -43,6 +48,7 @@ class PlanSeedTests(TestCase):
         premium = Plan.objects.get(slug="premium")
         self.assertIsNone(premium.max_staff)
         self.assertIsNone(premium.max_patients)
+        self.assertIsNone(premium.max_visits_per_month)
         self.assertTrue(premium.followup_reminders)
         self.assertEqual(premium.reports_level, "full")
         self.assertEqual(premium.support_level, "priority")
@@ -110,6 +116,43 @@ class PlanGatingTests(TestCase):
             )
         self.assertFalse(can_add_staff(self.clinic))
 
+    def test_can_add_visit_counts_current_month(self):
+        plan = Plan.objects.create(
+            name="Visit Limited",
+            max_visits_per_month=1,
+        )
+        self._subscribe(plan)
+        dentist = User.objects.create_user(
+            "dentist@visit.test",
+            "pw",
+            name="Dentist",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="dentist"),
+        )
+        patient = Patient.objects.create(
+            clinic=self.clinic,
+            first_name="Patient",
+        )
+        self.assertTrue(can_add_visit(self.clinic))
+        Visit.objects.create(
+            clinic=self.clinic,
+            patient=patient,
+            dentist=dentist,
+            visit_date=timezone.localdate(),
+        )
+        self.assertFalse(can_add_visit(self.clinic))
+
+    def test_null_visit_limit_is_unlimited(self):
+        plan = Plan.objects.create(
+            name="Unlimited Visits",
+            max_visits_per_month=None,
+        )
+        self._subscribe(plan)
+        self.assertTrue(can_add_visit(self.clinic))
+
+    def test_no_subscription_does_not_block_visits(self):
+        self.assertTrue(can_add_visit(self.clinic))
+
 
 class SubscriptionApiTests(TestCase):
     def setUp(self):
@@ -141,6 +184,7 @@ class SubscriptionApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data["inventory_enabled"])
         self.assertEqual(response.data["max_staff"], 10)
+        self.assertEqual(response.data["max_visits_per_month"], 1000)
 
     def test_current_is_null_without_subscription(self):
         response = self.client.get("/v1/subscriptions/current/")

@@ -20,6 +20,7 @@ urlpatterns = [
         RedocView.as_view(url_name="schema"),
         name="redoc",
     ),
+    path("v1/platform/", include("apps.platform_admin.urls")),
     path("v1/clinics/", include("apps.clinics.urls")),
     path("v1/subscriptions/", include("apps.subscriptions.urls")),
     path("v1/users/", include("apps.users.urls")),
