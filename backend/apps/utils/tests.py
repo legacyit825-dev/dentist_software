@@ -365,3 +365,9 @@ class SeedDemoCommandTests(TestCase):
                 role__slug="receptionist",
             ).exists()
         )
+
+        platform = User.objects.get(email="platform@demo.local")
+        self.assertTrue(platform.is_platform_admin)
+        self.assertIsNone(platform.clinic)
+        self.assertIsNone(platform.role)
+        self.assertTrue(platform.check_password("DemoPass123!"))

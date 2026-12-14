@@ -20,6 +20,7 @@ from apps.users.models import Role, User
 
 DEMO_PASSWORD = "DemoPass123!"
 DEMO_SLUG = "demo-clinic"
+DEMO_PLATFORM_NAME = "Platform Admin"
 
 
 def _at(day, hour, minute=0):
@@ -59,6 +60,7 @@ class Command(BaseCommand):
             plan = self._plan()
             subscription = self._subscription(clinic, plan, today)
             users = self._users(clinic, domain, password)
+            platform_admin = self._platform_admin(domain, password)
             services = self._services(clinic)
             patients = self._patients(clinic)
             appointments = self._appointments(
@@ -100,6 +102,10 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"  {label}: {user.email} / {password}"
             )
+        self.stdout.write(
+            f"  platform: {platform_admin.email} / {password} "
+            "(login at /v1/platform/auth/login/)"
+        )
         self.stdout.write(
             "  Data: 4 services, 5 patients, 5 appointments, "
             "inventory, visit, treatment, prescription and invoice/payment."
@@ -198,6 +204,25 @@ class Command(BaseCommand):
             user.save(update_fields=["password", "updated_at"])
             users[key] = user
         return users
+
+    def _platform_admin(self, domain, password):
+        user, _ = User.all_objects.update_or_create(
+            email=f"platform@{domain}",
+            defaults={
+                "name": DEMO_PLATFORM_NAME,
+                "clinic": None,
+                "role": None,
+                "specialization": "",
+                "is_active": True,
+                "is_staff": False,
+                "is_superuser": False,
+                "is_platform_admin": True,
+                "deleted_at": None,
+            },
+        )
+        user.set_password(password)
+        user.save(update_fields=["password", "updated_at"])
+        return user
 
     def _services(self, clinic):
         specs = {

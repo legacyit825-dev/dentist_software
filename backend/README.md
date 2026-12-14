@@ -100,6 +100,10 @@ The command is idempotent and can be run again safely. Default accounts:
 | Clinic admin | `admin@demo.local` | `DemoPass123!` |
 | Dentist | `dentist@demo.local` | `DemoPass123!` |
 | Receptionist | `reception@demo.local` | `DemoPass123!` |
+| Platform admin | `platform@demo.local` | `DemoPass123!` |
+
+The platform admin logs in at `POST /v1/platform/auth/login/`, not through the
+normal clinic login endpoint.
 
 
 ### 7. Start the development server
