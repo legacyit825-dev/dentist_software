@@ -11,6 +11,9 @@ import {
 } from "lucide-react"
 import { useTranslations } from "next-intl"
 
+import { InteractiveCard } from "@/components/animations/InteractiveCard"
+import { Reveal } from "@/components/animations/Reveal"
+import { StaggerGroup } from "@/components/animations/StaggerGroup"
 import { SectionHeader } from "@/components/shared/SectionHeader"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FEATURE_IDS, type FeatureId } from "@/data/marketingData"
@@ -43,42 +46,41 @@ export function FeaturesSection() {
       className="border-t border-[#E2E8F0] bg-white py-16 sm:py-20"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-        <div data-reveal-group className="mb-12">
-          <div data-reveal-item>
-            <SectionHeader
-              eyebrow={t("eyebrow")}
-              title={t("heading")}
-              description={t("description")}
-            />
-          </div>
-        </div>
+        <Reveal className="mb-12">
+          <SectionHeader
+            eyebrow={t("eyebrow")}
+            title={t("heading")}
+            description={t("description")}
+          />
+        </Reveal>
 
-        <div
-          data-reveal-group
+        <StaggerGroup
+          useBatch
           className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
         >
           {FEATURE_IDS.map((featureId) => (
-            <Card
-              key={featureId}
-              data-reveal-item
-              className="group rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-6 ring-0 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#087E8B]/40 hover:bg-white hover:shadow-xs"
-            >
-              <CardHeader className="px-6 pb-2">
-                <div className="mb-3 flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5]">
-                  {renderFeatureIcon(featureId)}
-                </div>
-                <CardTitle className="text-base font-semibold text-[#16324F]">
-                  {t(`items.${featureId}.title`)}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="px-6">
-                <p className="text-sm leading-relaxed text-[#64748B]">
-                  {t(`items.${featureId}.description`)}
-                </p>
-              </CardContent>
-            </Card>
+            <InteractiveCard key={featureId}>
+              <Card className="group h-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-6 ring-0 transition-colors duration-200 hover:border-[#087E8B]/40 hover:bg-white hover:shadow-sm">
+                <CardHeader className="px-6 pb-2">
+                  <div
+                    data-card-icon
+                    className="mb-3 flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5]"
+                  >
+                    {renderFeatureIcon(featureId)}
+                  </div>
+                  <CardTitle className="text-base font-semibold text-[#16324F]">
+                    {t(`items.${featureId}.title`)}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="px-6">
+                  <p className="text-sm leading-relaxed text-[#64748B]">
+                    {t(`items.${featureId}.description`)}
+                  </p>
+                </CardContent>
+              </Card>
+            </InteractiveCard>
           ))}
-        </div>
+        </StaggerGroup>
       </div>
     </section>
   )

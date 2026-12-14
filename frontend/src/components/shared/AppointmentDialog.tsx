@@ -1,9 +1,11 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { Calendar, CheckCircle2, Info } from "lucide-react"
+import { Calendar, Info } from "lucide-react"
 import { useTranslations } from "next-intl"
 
+import { Reveal } from "@/components/animations/Reveal"
+import { SuccessCheckmark } from "@/components/animations/SuccessCheckmark"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -82,10 +84,10 @@ function AppointmentDialogBody({
 
   if (submitted) {
     return (
-      <div className="mt-2 space-y-4">
+      <Reveal immediate distance={10} duration={0.35} className="mt-2 space-y-4">
         <div className="rounded-xl border border-[#087E8B]/25 bg-[#DFF5F5] p-4 text-[#16324F]">
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-[#087E8B]" />
+            <SuccessCheckmark className="mt-0.5" />
             <div className="space-y-1 text-sm">
               <p className="font-semibold">{t("successTitle")}</p>
               <p className="text-[#16324F]/85">
@@ -126,7 +128,7 @@ function AppointmentDialogBody({
             {t("done")}
           </Button>
         </div>
-      </div>
+      </Reveal>
     )
   }
 

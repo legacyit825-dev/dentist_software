@@ -1,16 +1,18 @@
 "use client"
 
-import { useRef, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
-import { useHomepageAnimations } from "@/hooks/useHomepageAnimations"
+import { ScrollProgressBar } from "@/components/animations/ScrollProgressBar"
 
+/**
+ * Wraps public marketing pages with the top ScrollTrigger progress indicator
+ * while allowing child sections to run their own scoped useGSAP timelines.
+ */
 export function HomeAnimationsShell({ children }: { children: ReactNode }) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  useHomepageAnimations(containerRef)
-
   return (
-    <div ref={containerRef} className="min-h-screen bg-[#F8FAFC] text-[#16324F]">
-      {children}
-    </div>
+    <>
+      <ScrollProgressBar />
+      <div>{children}</div>
+    </>
   )
 }

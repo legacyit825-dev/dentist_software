@@ -1,5 +1,6 @@
 "use client"
 
+import { useRef } from "react"
 import {
   Activity,
   Calendar,
@@ -13,13 +14,111 @@ import {
 } from "lucide-react"
 import { useTranslations } from "next-intl"
 
+import { Counter } from "@/components/animations/Counter"
+import { MOTION_CONFIG, scaledDuration } from "@/config/motion"
 import {
   HERO_PREVIEW_ACTIVITY,
   HERO_PREVIEW_APPOINTMENTS,
 } from "@/data/marketingData"
+import { gsap, useGSAP } from "@/lib/gsap"
+
+function renderFormattedMetric(raw: string) {
+  const match = raw.match(/^([^0-9]*)([0-9][0-9,]*(?:\.[0-9]+)?)(.*)$/)
+  if (!match) {
+    return raw
+  }
+  const [, prefix, numStr, suffix] = match
+  const value = Number(numStr.replace(/,/g, ""))
+  if (Number.isNaN(value)) {
+    return raw
+  }
+  const decimals = numStr.includes(".") ? numStr.split(".")[1]?.length ?? 0 : 0
+  return (
+    <Counter
+      value={value}
+      prefix={prefix}
+      suffix={suffix}
+      decimals={decimals}
+      immediate
+      delay={0.45}
+    />
+  )
+}
 
 export function HeroDashboardPreview() {
   const t = useTranslations("SaasHero")
+  const previewRef = useRef<HTMLDivElement>(null)
+
+  useGSAP(
+    () => {
+      const root = previewRef.current
+      if (!root) return
+
+      const mm = gsap.matchMedia()
+      mm.add(MOTION_CONFIG.media.motionAllowed, () => {
+        const isMobile = window.matchMedia("(max-width: 767px)").matches
+        const sidebarRows = root.querySelectorAll("[data-preview-nav]")
+        const metricCards = root.querySelectorAll("[data-preview-metric]")
+        const scheduleRows = root.querySelectorAll("[data-preview-row]")
+
+        const tl = gsap.timeline({ delay: 0.28 })
+        tl.from(root, {
+          opacity: 0,
+          y: isMobile ? 14 : 26,
+          scale: isMobile ? 1 : 0.985,
+          duration: scaledDuration(MOTION_CONFIG.durations.moderate),
+          ease: MOTION_CONFIG.eases.out,
+          clearProps: "transform",
+        })
+
+        if (!isMobile && sidebarRows.length > 0) {
+          tl.from(
+            sidebarRows,
+            {
+              opacity: 0,
+              x: -8,
+              duration: 0.35,
+              stagger: 0.04,
+              ease: MOTION_CONFIG.eases.out,
+              clearProps: "transform",
+            },
+            "-=0.45"
+          )
+        }
+
+        if (metricCards.length > 0) {
+          tl.from(
+            metricCards,
+            {
+              opacity: 0,
+              y: 10,
+              duration: 0.4,
+              stagger: 0.06,
+              ease: MOTION_CONFIG.eases.out,
+              clearProps: "transform",
+            },
+            "-=0.35"
+          )
+        }
+
+        if (scheduleRows.length > 0) {
+          tl.from(
+            scheduleRows,
+            {
+              opacity: 0,
+              y: 8,
+              duration: 0.35,
+              stagger: 0.05,
+              ease: MOTION_CONFIG.eases.out,
+              clearProps: "transform",
+            },
+            "-=0.25"
+          )
+        }
+      })
+    },
+    { scope: previewRef }
+  )
 
   const sidebarItems = [
     { label: t("navDashboard"), icon: LayoutDashboard, active: true },
@@ -33,7 +132,7 @@ export function HeroDashboardPreview() {
 
   return (
     <div
-      data-hero-preview
+      ref={previewRef}
       className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm"
     >
       {/* Window / Preview Header */}
@@ -72,10 +171,11 @@ export function HeroDashboardPreview() {
               return (
                 <li
                   key={item.label}
-                  className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium ${
+                  data-preview-nav
+                  className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium transition-colors ${
                     item.active
                       ? "bg-[#DFF5F5] text-[#087E8B]"
-                      : "text-[#16324F]"
+                      : "text-[#16324F] hover:bg-white/70"
                   }`}
                 >
                   <Icon className="size-3.5 shrink-0" />
@@ -90,7 +190,10 @@ export function HeroDashboardPreview() {
         <div className="space-y-4 p-4 sm:p-5 lg:col-span-9">
           {/* Top Metrics */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+            <div
+              data-preview-metric
+              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 transition-colors hover:border-[#087E8B]/30"
+            >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[#64748B]">
                   {t("metricAppointmentsLabel")}
@@ -98,11 +201,14 @@ export function HeroDashboardPreview() {
                 <Calendar className="size-4 text-[#087E8B]" />
               </div>
               <p className="mt-1.5 text-base font-semibold text-[#16324F]">
-                {t("metricAppointmentsValue")}
+                {renderFormattedMetric(t("metricAppointmentsValue"))}
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+            <div
+              data-preview-metric
+              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 transition-colors hover:border-[#087E8B]/30"
+            >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[#64748B]">
                   {t("metricPatientsLabel")}
@@ -110,11 +216,14 @@ export function HeroDashboardPreview() {
                 <Users className="size-4 text-[#087E8B]" />
               </div>
               <p className="mt-1.5 text-base font-semibold text-[#16324F]">
-                {t("metricPatientsValue")}
+                {renderFormattedMetric(t("metricPatientsValue"))}
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+            <div
+              data-preview-metric
+              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 transition-colors hover:border-[#087E8B]/30"
+            >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[#64748B]">
                   {t("metricRevenueLabel")}
@@ -122,7 +231,7 @@ export function HeroDashboardPreview() {
                 <DollarSign className="size-4 text-[#087E8B]" />
               </div>
               <p className="mt-1.5 text-base font-semibold text-[#16324F]">
-                {t("metricRevenueValue")}
+                {renderFormattedMetric(t("metricRevenueValue"))}
               </p>
             </div>
           </div>
@@ -143,7 +252,8 @@ export function HeroDashboardPreview() {
                 {HERO_PREVIEW_APPOINTMENTS.map((row) => (
                   <div
                     key={`${row.time}-${row.patient}`}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                    data-preview-row
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md px-1.5 py-2.5 text-xs transition-colors hover:bg-[#F8FAFC]"
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-[#16324F]">

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -25,14 +25,17 @@ import {
 } from "lucide-react"
 import { cn } from "cn"
 
+import { Reveal } from "@/components/animations/Reveal"
 import { ClinicLogo } from "@/components/shared/ClinicLogo"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { MOTION_CONFIG, scaledDuration } from "@/config/motion"
 import {
   getNavItemsForRole,
   ROLE_METADATA,
   type DashboardNavItem,
 } from "@/config/roles"
+import { gsap, useGSAP } from "@/lib/gsap"
 import { useAuth } from "@/providers/AuthProvider"
 
 interface DashboardShellProps {
@@ -84,6 +87,30 @@ export function DashboardShell({
   const router = useRouter()
   const { session, activeClinic, userClinics, selectClinic, logout } = useAuth()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const shellRef = useRef<HTMLDivElement>(null)
+  const mobileDrawerRef = useRef<HTMLDivElement>(null)
+
+  useGSAP(
+    () => {
+      const drawer = mobileDrawerRef.current
+      if (!drawer || !mobileNavOpen) return
+      const mm = gsap.matchMedia()
+      mm.add(MOTION_CONFIG.media.motionAllowed, () => {
+        gsap.fromTo(
+          drawer,
+          { opacity: 0, x: -16 },
+          {
+            opacity: 1,
+            x: 0,
+            duration: scaledDuration(0.28),
+            ease: MOTION_CONFIG.eases.out,
+            clearProps: "transform",
+          }
+        )
+      })
+    },
+    { scope: shellRef, dependencies: [mobileNavOpen] }
+  )
 
   if (!session || !session.activeRole) return null
 
@@ -148,10 +175,10 @@ export function DashboardShell({
                 href={item.href}
                 onClick={() => setMobileNavOpen(false)}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150",
                   isActive
-                    ? "bg-[#DFF5F5] text-[#087E8B]"
-                    : "text-[#16324F] hover:bg-[#F8FAFC] hover:text-[#087E8B]"
+                    ? "bg-[#DFF5F5] text-[#087E8B] shadow-2xs"
+                    : "text-[#16324F] hover:translate-x-0.5 hover:bg-[#F8FAFC] hover:text-[#087E8B]"
                 )}
               >
                 {renderNavIcon(item.icon, isActive)}
@@ -183,6 +210,14 @@ export function DashboardShell({
             </Link>
           ) : null}
           <Link
+            href="/dashboard/account"
+            onClick={() => setMobileNavOpen(false)}
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-medium text-[#16324F] hover:bg-[#F8FAFC]"
+          >
+            <Settings className="size-3.5 text-[#087E8B]" />
+            <span>Account &amp; Password</span>
+          </Link>
+          <Link
             href="/"
             className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-medium text-[#16324F] hover:bg-[#F8FAFC]"
           >
@@ -204,7 +239,7 @@ export function DashboardShell({
   )
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#16324F]">
+    <div ref={shellRef} className="min-h-screen bg-[#F8FAFC] text-[#16324F]">
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-[#E2E8F0] bg-white lg:block">
         {sidebarContent}
@@ -219,7 +254,7 @@ export function DashboardShell({
           type="button"
           onClick={() => setMobileNavOpen((prev) => !prev)}
           aria-label="Toggle workspace menu"
-          className="inline-flex size-9 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#16324F]"
+          className="inline-flex size-9 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#16324F] transition-colors hover:bg-[#F8FAFC]"
         >
           {mobileNavOpen ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
@@ -227,7 +262,10 @@ export function DashboardShell({
 
       {/* Mobile Drawer */}
       {mobileNavOpen ? (
-        <div className="fixed inset-0 top-16 z-40 border-t border-[#E2E8F0] bg-white lg:hidden">
+        <div
+          ref={mobileDrawerRef}
+          className="fixed inset-0 top-16 z-40 border-t border-[#E2E8F0] bg-white lg:hidden"
+        >
           {sidebarContent}
         </div>
       ) : null}
@@ -254,7 +292,9 @@ export function DashboardShell({
         </header>
 
         <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
-          {children}
+          <Reveal immediate distance={10} duration={0.42}>
+            {children}
+          </Reveal>
         </main>
       </div>
     </div>

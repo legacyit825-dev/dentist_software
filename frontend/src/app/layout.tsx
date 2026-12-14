@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import { NextIntlClientProvider } from "next-intl"
 import { getLocale, getMessages, getTranslations } from "next-intl/server"
 
+import { LenisClientWrapper } from "@/components/animations/LenisClientWrapper"
 import { AuthProvider } from "@/providers/AuthProvider"
 import { QueryProvider } from "@/providers/QueryProvider"
 
@@ -37,7 +38,9 @@ export default async function RootLayout({
       <body>
         <NextIntlClientProvider locale={locale} messages={messages}>
           <QueryProvider>
-            <AuthProvider>{children}</AuthProvider>
+            <AuthProvider>
+              <LenisClientWrapper>{children}</LenisClientWrapper>
+            </AuthProvider>
           </QueryProvider>
         </NextIntlClientProvider>
       </body>

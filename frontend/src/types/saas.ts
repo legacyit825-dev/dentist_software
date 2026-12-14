@@ -130,11 +130,19 @@ export interface BackendUserDto {
   slug: string
   clinic: BackendClinicLite | null
   role: BackendRoleLite | null
+  permissions: string[]
   phone: string
   specialization: string
   license_number: string
   is_active: boolean
   is_staff: boolean
+  is_superuser: boolean
+}
+
+export interface LoginResponseDto {
+  access: string
+  refresh: string
+  user: BackendUserDto
 }
 
 export interface AuthSession {
@@ -147,6 +155,8 @@ export interface AuthSession {
   licenseNumber: string
   isActive: boolean
   isStaff: boolean
+  isSuperuser: boolean
+  permissions: string[]
   provider: AuthProviderType
   memberships: ClinicMembership[]
   activeClinicId: string | null
