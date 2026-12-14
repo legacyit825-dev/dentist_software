@@ -17,6 +17,7 @@ from apps.users.models import (
     UserPermissionOverride,
 )
 from apps.users.serializers.auth import ClinicLiteSerializer, RoleLiteSerializer
+from apps.users.services.google_oauth import verify_google_id_token
 from apps.utils.commons.emails import send_invitation_email
 
 
@@ -142,7 +143,13 @@ class InvitationAcceptSerializer(serializers.Serializer):
     )
     password = serializers.CharField(
         write_only=True,
+        required=False,
         validators=[validate_password],
+    )
+    id_token = serializers.CharField(
+        write_only=True,
+        required=False,
+        trim_whitespace=False,
     )
 
     def validate(self, attrs):
@@ -176,22 +183,55 @@ class InvitationAcceptSerializer(serializers.Serializer):
                 "Your clinic's staff limit has been reached."
             )
 
+        password = attrs.get("password")
+        id_token = attrs.get("id_token")
+        if bool(password) == bool(id_token):
+            raise serializers.ValidationError(
+                "Provide either a password or a Google ID token."
+            )
+
+        identity = None
+        if id_token:
+            identity = verify_google_id_token(id_token)
+            if identity["email"] != invitation.email.lower():
+                raise serializers.ValidationError(
+                    "The Google email does not match this invitation."
+                )
+            if User.all_objects.filter(
+                google_sub=identity["sub"]
+            ).exists():
+                raise serializers.ValidationError(
+                    "This Google account is already linked to a user."
+                )
+
         attrs["invitation"] = invitation
+        attrs["google_identity"] = identity
         return attrs
 
     def create(self, validated_data):
         invitation = validated_data["invitation"]
-        password = validated_data["password"]
-        name = validated_data.get("name") or invitation.name or invitation.email
+        identity = validated_data.get("google_identity")
+        name = (
+            validated_data.get("name")
+            or invitation.name
+            or (identity or {}).get("name")
+            or invitation.email
+        )
 
         with transaction.atomic():
-            user = User.objects.create_user(
-                invitation.email,
-                password,
+            user = User(
+                email=invitation.email,
                 name=name,
                 clinic=invitation.clinic,
                 role=invitation.role,
             )
+            if identity:
+                user.google_sub = identity["sub"]
+                user.set_unusable_password()
+            else:
+                user.set_password(validated_data["password"])
+            user.save()
+
             permissions = Permission.objects.in_bulk(
                 list(invitation.permission_overrides.keys()),
                 field_name="slug",

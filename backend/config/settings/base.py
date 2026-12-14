@@ -27,6 +27,11 @@ PASSWORD_RESET_TIMEOUT = int(
 )
 FREE_TRIAL_DAYS = int(os.environ.get("FREE_TRIAL_DAYS", 7))
 INVITATION_TTL_DAYS = int(os.environ.get("INVITATION_TTL_DAYS", 7))
+GOOGLE_OAUTH_CLIENT_IDS = [
+    client_id.strip()
+    for client_id in os.environ.get("GOOGLE_OAUTH_CLIENT_IDS", "").split(",")
+    if client_id.strip()
+]
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -168,6 +173,14 @@ REST_FRAMEWORK = {
         "invitation-accept": os.environ.get(
             "INVITATION_ACCEPT_THROTTLE_RATE",
             "10/hour",
+        ),
+        "google-login": os.environ.get(
+            "GOOGLE_LOGIN_THROTTLE_RATE",
+            "10/min",
+        ),
+        "platform-google-login": os.environ.get(
+            "PLATFORM_GOOGLE_LOGIN_THROTTLE_RATE",
+            "10/min",
         ),
     },
 }

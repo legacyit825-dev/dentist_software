@@ -24,6 +24,7 @@ from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 from apps.users.models import User
 from apps.users.serializers.auth import (
     ChangePasswordSerializer,
+    GoogleLoginSerializer,
     JWTPairSerializer,
     LoginResponseSerializer,
     PasswordResetConfirmSerializer,
@@ -31,6 +32,11 @@ from apps.users.serializers.auth import (
     PlatformLoginSerializer,
     SignupSerializer,
     UserSerializer,
+)
+from apps.users.services.google_oauth import (
+    resolve_clinic_user,
+    resolve_platform_user,
+    verify_google_id_token,
 )
 from apps.users.services.tokens import issue_token_pair
 from apps.utils.commons.emails import (
@@ -92,6 +98,30 @@ class LoginView(APIView):
         return Response(serializer.validated_data, status=status.HTTP_200_OK)
 
 
+class GoogleLoginView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "google-login"
+    serializer_class = GoogleLoginSerializer
+
+    @extend_schema(
+        tags=["Auth"],
+        request=GoogleLoginSerializer,
+        responses={200: LoginResponseSerializer},
+    )
+    def post(self, request):
+        serializer = GoogleLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        identity = verify_google_id_token(
+            serializer.validated_data["id_token"]
+        )
+        user = resolve_clinic_user(identity)
+        return Response(
+            issue_token_pair(user),
+            status=status.HTTP_200_OK,
+        )
+
+
 class SignupView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -111,6 +141,30 @@ class SignupView(APIView):
         return Response(
             issue_token_pair(user),
             status=status.HTTP_201_CREATED,
+        )
+
+
+class PlatformGoogleLoginView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "platform-google-login"
+    serializer_class = GoogleLoginSerializer
+
+    @extend_schema(
+        tags=["Platform Auth"],
+        request=GoogleLoginSerializer,
+        responses={200: LoginResponseSerializer},
+    )
+    def post(self, request):
+        serializer = GoogleLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        identity = verify_google_id_token(
+            serializer.validated_data["id_token"]
+        )
+        user = resolve_platform_user(identity)
+        return Response(
+            issue_token_pair(user),
+            status=status.HTTP_200_OK,
         )
 
 

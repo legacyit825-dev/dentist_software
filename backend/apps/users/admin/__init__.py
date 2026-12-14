@@ -34,7 +34,13 @@ class UserAdmin(BaseUserAdmin):
         "role",
     )
     search_fields = ("email", "name", "phone")
-    readonly_fields = ("created_at", "updated_at", "deleted_at", "last_login")
+    readonly_fields = (
+        "google_sub",
+        "created_at",
+        "updated_at",
+        "deleted_at",
+        "last_login",
+    )
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         (
@@ -48,6 +54,7 @@ class UserAdmin(BaseUserAdmin):
                     "phone",
                     "specialization",
                     "license_number",
+                    "google_sub",
                 )
             },
         ),

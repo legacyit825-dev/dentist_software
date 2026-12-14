@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from django.core import mail
@@ -532,8 +533,219 @@ class SignupTests(TestCase):
         self.assertIn("email", response.data["errors"])
 
 
+@override_settings(GOOGLE_OAUTH_CLIENT_IDS=["test-client"])
+class GoogleOAuthTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Google Clinic")
+        self.user = User.objects.create_user(
+            "google@clinic.test",
+            "pw",
+            name="Google Staff",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="dentist"),
+        )
+        self.identity = {
+            "sub": "google-sub-123",
+            "email": "google@clinic.test",
+            "email_verified": True,
+            "aud": "test-client",
+            "iss": "https://accounts.google.com",
+            "name": "Google Staff",
+        }
+
+    def _post(self, token="fake-token", url="/v1/users/auth/google/"):
+        return self.client.post(
+            url,
+            {"id_token": token},
+            format="json",
+            REMOTE_ADDR="10.50.0.1",
+        )
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_google_login_links_existing_clinic_user(self, verify):
+        verify.return_value = self.identity
+        response = self._post()
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("access", response.data)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.google_sub, "google-sub-123")
+        verify.assert_called_once()
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_google_login_returns_existing_linked_user(self, verify):
+        self.user.google_sub = "google-sub-123"
+        self.user.save(update_fields=["google_sub"])
+        self.identity["email"] = "other@clinic.test"
+        verify.return_value = self.identity
+        response = self._post()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["user"]["email"], "google@clinic.test")
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_google_login_without_account_is_rejected(self, verify):
+        self.identity["email"] = "missing@clinic.test"
+        verify.return_value = self.identity
+        response = self._post()
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(
+            User.objects.filter(email="missing@clinic.test").exists()
+        )
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_google_login_rejects_unverified_email(self, verify):
+        self.identity["email_verified"] = False
+        verify.return_value = self.identity
+        response = self._post()
+        self.assertEqual(response.status_code, 401)
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_google_login_rejects_conflicting_link(self, verify):
+        self.user.google_sub = "different-sub"
+        self.user.save(update_fields=["google_sub"])
+        verify.return_value = self.identity
+        response = self._post()
+        self.assertEqual(response.status_code, 401)
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_platform_admin_must_use_platform_google_endpoint(self, verify):
+        self.user.is_platform_admin = True
+        self.user.clinic = None
+        self.user.role = None
+        self.user.save()
+        verify.return_value = self.identity
+        response = self._post()
+        self.assertEqual(response.status_code, 403)
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_platform_google_login(self, verify):
+        self.user.is_platform_admin = True
+        self.user.clinic = None
+        self.user.role = None
+        self.user.save()
+        verify.return_value = self.identity
+        response = self._post(url="/v1/platform/auth/google/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["user"]["is_platform_admin"])
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.google_sub, "google-sub-123")
+
+    @override_settings(GOOGLE_OAUTH_CLIENT_IDS=[])
+    def test_google_login_requires_configuration(self):
+        response = self._post()
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("not configured", response.data["detail"])
+
+
+@override_settings(GOOGLE_OAUTH_CLIENT_IDS=["test-client"])
+class InvitationGoogleTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Google Invite Clinic")
+        self.admin = User.objects.create_user(
+            "admin@googleinvite.test",
+            "pw",
+            name="Admin",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="clinic-admin"),
+        )
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
+        )
+        self.invitation = Invitation.objects.create(
+            clinic=self.clinic,
+            email="newgoogle@invite.test",
+            name="New Google",
+            role=Role.objects.get(slug="receptionist"),
+            invited_by=self.admin,
+            expires_at=timezone.now() + timedelta(days=7),
+            permission_overrides={"patients-manage": "deny"},
+        )
+        self.identity = {
+            "sub": "invite-google-sub",
+            "email": "newgoogle@invite.test",
+            "email_verified": True,
+            "aud": "test-client",
+            "iss": "accounts.google.com",
+            "name": "New Google User",
+        }
+
+    def _accept(self, token="fake-token"):
+        return APIClient().post(
+            "/v1/users/invitations/accept/",
+            {"token": self.invitation.token, "id_token": token},
+            format="json",
+            REMOTE_ADDR="10.60.0.1",
+        )
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_invitation_accepts_google_identity(self, verify):
+        verify.return_value = self.identity
+        response = self._accept()
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("access", response.data)
+
+        user = User.objects.get(email="newgoogle@invite.test")
+        self.assertEqual(user.google_sub, "invite-google-sub")
+        self.assertFalse(user.has_usable_password())
+        self.assertEqual(user.role.slug, "receptionist")
+        self.assertFalse(user.has_clinic_permission("patients-manage"))
+        self.invitation.refresh_from_db()
+        self.assertEqual(self.invitation.status, Invitation.Status.ACCEPTED)
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_invitation_rejects_mismatched_google_email(self, verify):
+        self.identity["email"] = "different@invite.test"
+        verify.return_value = self.identity
+        response = self._accept()
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(
+            User.objects.filter(email="newgoogle@invite.test").exists()
+        )
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_invitation_rejects_password_and_google_together(self, verify):
+        verify.return_value = self.identity
+        response = APIClient().post(
+            "/v1/users/invitations/accept/",
+            {
+                "token": self.invitation.token,
+                "password": "StrongPass123!",
+                "id_token": "fake-token",
+            },
+            format="json",
+            REMOTE_ADDR="10.60.0.2",
+        )
+        self.assertEqual(response.status_code, 400)
+
+
 @override_settings(
-    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    GOOGLE_OAUTH_CLIENT_IDS=["test-client"],
 )
 class InvitationTests(TestCase):
     def setUp(self):

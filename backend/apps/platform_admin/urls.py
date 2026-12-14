@@ -26,7 +26,10 @@ from apps.platform_admin.views import (
     PlatformUserViewSet,
     PlatformVisitViewSet,
 )
-from apps.users.views.auth import PlatformLoginView
+from apps.users.views.auth import (
+    PlatformGoogleLoginView,
+    PlatformLoginView,
+)
 
 router = SimpleRouter()
 router.register("plans", PlatformPlanViewSet, basename="platform-plan")
@@ -96,5 +99,10 @@ router.register("audit", PlatformAuditLogViewSet, basename="platform-audit")
 
 urlpatterns = [
     path("auth/login/", PlatformLoginView.as_view(), name="platform-login"),
+    path(
+        "auth/google/",
+        PlatformGoogleLoginView.as_view(),
+        name="platform-google-login",
+    ),
     path("auth/me/", PlatformMeView.as_view(), name="platform-me"),
 ] + router.urls

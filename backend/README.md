@@ -151,6 +151,9 @@ mode disabled.
 | `SIGNUP_THROTTLE_RATE` | `5/hour` | Signup rate limit per IP |
 | `PLATFORM_LOGIN_THROTTLE_RATE` | `5/min` | Platform login rate limit per IP |
 | `INVITATION_ACCEPT_THROTTLE_RATE` | `10/hour` | Invitation acceptance rate limit |
+| `GOOGLE_OAUTH_CLIENT_IDS` | empty | Comma-separated Google OAuth client IDs accepted as token audiences |
+| `GOOGLE_LOGIN_THROTTLE_RATE` | `10/min` | Clinic Google login rate limit |
+| `PLATFORM_GOOGLE_LOGIN_THROTTLE_RATE` | `10/min` | Platform Google login rate limit |
 | `EMAIL_BACKEND` | console backend | Use SMTP values below in production |
 | `EMAIL_HOST` / `EMAIL_PORT` | empty / `587` | SMTP server |
 | `EMAIL_USE_TLS` | `True` | SMTP TLS |
@@ -198,6 +201,33 @@ PATCH /v1/users/auth/me/
 POST  /v1/users/auth/change-password/
 POST  /v1/users/auth/password-reset/
 POST  /v1/users/auth/password-reset/confirm/
+```
+
+### Google Sign-In
+
+Set `GOOGLE_OAUTH_CLIENT_IDS` to the Google OAuth client IDs accepted by the
+backend. The frontend obtains a Google ID token and posts it:
+
+```http
+POST /v1/users/auth/google/
+Content-Type: application/json
+
+{"id_token": "<google-id-token>"}
+```
+
+The token must be valid, have a verified email, and match an existing clinic
+user. The first successful sign-in links `google_sub`; later sign-ins resolve
+by that subject. Google sign-in never creates a public clinic account. A new
+staff member must accept a clinic invitation with a Google ID token:
+
+```json
+{"token": "<invitation-token>", "id_token": "<google-id-token>"}
+```
+
+Platform administrators use the separate platform Google endpoint:
+
+```http
+POST /v1/platform/auth/google/
 ```
 
 ## Clinic Onboarding
@@ -251,9 +281,10 @@ python manage.py create_platform_admin platform@example.com \
 ```
 
 They log in only through `POST /v1/platform/auth/login/`; normal clinic login
-rejects platform accounts. Platform APIs live under `/v1/platform/` and cover
-plans, clinics, subscriptions, users, global read-only records and the audit
-log. Mutations to plans, clinics and subscriptions are audited.
+rejects platform accounts. Once linked, they may also use
+`POST /v1/platform/auth/google/`. Platform APIs live under `/v1/platform/` and
+cover plans, clinics, subscriptions, users, global read-only records and the
+audit log. Mutations to plans, clinics and subscriptions are audited.
 
 ## API Conventions
 
