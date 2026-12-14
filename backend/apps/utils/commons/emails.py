@@ -28,3 +28,33 @@ def send_password_reset_email(user, reset_url):
         message,
         [user.email],
     )
+
+
+def send_welcome_email(user, trial_ends_on):
+    message = (
+        f"Hi {user.name or user.email},\n\n"
+        "Your clinic account is ready. "
+        f"Your free Basic trial runs until {trial_ends_on}.\n\n"
+        "Sign in to complete your clinic profile and invite your team.\n"
+    )
+    return send_email(
+        "Welcome to Dentist App",
+        message,
+        [user.email],
+    )
+
+
+def send_invitation_email(invitation):
+    url = f"{settings.FRONTEND_URL}/accept-invite?token={invitation.token}"
+    message = (
+        f"Hi {invitation.name or invitation.email},\n\n"
+        f"You have been invited to join {invitation.clinic.name} "
+        f"as {invitation.role.name}.\n\n"
+        f"Accept the invitation here: {url}\n\n"
+        "If you were not expecting this, you can ignore this email.\n"
+    )
+    return send_email(
+        f"Invitation to {invitation.clinic.name}",
+        message,
+        [invitation.email],
+    )

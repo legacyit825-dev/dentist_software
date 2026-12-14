@@ -17,6 +17,7 @@ class PlanSerializer(serializers.ModelSerializer):
             "price_yearly",
             "max_staff",
             "max_patients",
+            "max_visits_per_month",
             "sms_enabled",
             "followup_reminders",
             "inventory_enabled",

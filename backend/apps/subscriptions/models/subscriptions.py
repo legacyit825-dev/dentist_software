@@ -11,9 +11,12 @@ class Subscription(TimeStampedModel):
         YEARLY = "yearly", "Yearly"
 
     class Status(models.TextChoices):
+        TRIALING = "trialing", "Trialing"
         ACTIVE = "active", "Active"
         EXPIRED = "expired", "Expired"
         CANCELLED = "cancelled", "Cancelled"
+
+    ACTIVE_STATUSES = (Status.TRIALING, Status.ACTIVE)
 
     clinic = models.ForeignKey(
         "clinics.Clinic",

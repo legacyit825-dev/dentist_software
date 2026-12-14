@@ -13,6 +13,12 @@ class Clinic(SoftDeleteModel):
     phone = models.CharField(max_length=30, blank=True)
     email = models.EmailField(blank=True)
     logo_path = models.CharField(max_length=255, blank=True)
+    registration_number = models.CharField(max_length=100, blank=True)
+    tax_id = models.CharField(max_length=100, blank=True)
+    website = models.URLField(blank=True)
+    timezone = models.CharField(max_length=64, default="UTC")
+    billing_email = models.EmailField(blank=True)
+    billing_phone = models.CharField(max_length=30, blank=True)
     is_active = models.BooleanField(default=True)
 
     class Meta(SoftDeleteModel.Meta):

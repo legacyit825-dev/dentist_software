@@ -7,6 +7,7 @@ from drf_spectacular.utils import (
     extend_schema_view,
 )
 from rest_framework import filters, viewsets
+from rest_framework.exceptions import ValidationError
 
 from apps.records.models import Prescription, ToothRecord, Visit
 from apps.records.serializers.records import (
@@ -14,6 +15,7 @@ from apps.records.serializers.records import (
     ToothRecordSerializer,
     VisitSerializer,
 )
+from apps.subscriptions.services.plans import can_add_visit
 from apps.utils.commons.mixins import ClinicScopedViewSetMixin
 from apps.utils.commons.query import parse_date_param, parse_int
 
@@ -69,6 +71,15 @@ class VisitViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         if date:
             queryset = queryset.filter(visit_date=date)
         return queryset
+
+    def perform_create(self, serializer):
+        clinic = self.get_clinic()
+        visit_date = serializer.validated_data.get("visit_date")
+        if not can_add_visit(clinic, visit_date):
+            raise ValidationError(
+                {"detail": "Your plan's monthly visit limit has been reached."}
+            )
+        serializer.save(clinic=clinic)
 
 
 @extend_schema_view(list=extend_schema(parameters=TOOTH_LIST_PARAMS))

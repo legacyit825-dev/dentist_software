@@ -190,6 +190,7 @@ class Command(BaseCommand):
                     "is_active": True,
                     "is_staff": False,
                     "is_superuser": False,
+                    "is_platform_admin": False,
                     "deleted_at": None,
                 },
             )

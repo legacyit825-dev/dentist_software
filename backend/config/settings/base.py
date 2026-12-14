@@ -25,6 +25,8 @@ FRONTEND_URL = os.environ.get(
 PASSWORD_RESET_TIMEOUT = int(
     os.environ.get("PASSWORD_RESET_TIMEOUT", 3600)
 )
+FREE_TRIAL_DAYS = int(os.environ.get("FREE_TRIAL_DAYS", 7))
+INVITATION_TTL_DAYS = int(os.environ.get("INVITATION_TTL_DAYS", 7))
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -56,6 +58,7 @@ INSTALLED_APPS = [
     "apps.inventory",
     "apps.notifications",
     "apps.dashboard",
+    "apps.platform_admin",
     "apps.utils",
 ]
 
@@ -157,6 +160,15 @@ REST_FRAMEWORK = {
             "PASSWORD_RESET_THROTTLE_RATE",
             "5/hour",
         ),
+        "signup": os.environ.get("SIGNUP_THROTTLE_RATE", "5/hour"),
+        "platform-login": os.environ.get(
+            "PLATFORM_LOGIN_THROTTLE_RATE",
+            "5/min",
+        ),
+        "invitation-accept": os.environ.get(
+            "INVITATION_ACCEPT_THROTTLE_RATE",
+            "10/hour",
+        ),
     },
 }
 
@@ -177,7 +189,9 @@ SPECTACULAR_SETTINGS = {
         "apps.utils.commons.schema.add_error_responses",
     ],
     "TAGS": [
-        {"name": "Auth", "description": "JWT login, refresh, logout, profile."},
+        {"name": "Auth", "description": "Signup, JWT login, refresh, logout, profile."},
+        {"name": "Platform Auth", "description": "Separate platform administrator login."},
+        {"name": "Platform", "description": "Platform administration and global records."},
         {"name": "Clinic", "description": "Clinic profile, plans and subscription."},
         {"name": "Staff", "description": "Clinic staff accounts and roles."},
         {"name": "Patients", "description": "Patients and medical history."},
