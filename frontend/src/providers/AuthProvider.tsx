@@ -7,16 +7,20 @@ import {
   useEffect,
   type ReactNode,
 } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 
-import { subscribeUnauthorized } from "@/lib/apiClient"
 import {
-  authService,
-  type UpdateProfilePayload,
-} from "@/services/authService"
+  useCurrentUser,
+  useLogin,
+  useLogout,
+  useUpdateProfile,
+} from "@/hooks/auth"
+import { subscribeUnauthorized } from "@/lib/apiClient"
+import { clearTokens } from "@/lib/tokenStorage"
+import { authKeys, type UpdateProfilePayload } from "@/services/authService"
 import type { AuthSession, ClinicWorkspace } from "@/types/saas"
 
-export const AUTH_ME_QUERY_KEY = ["auth", "me"] as const
+export const AUTH_ME_QUERY_KEY = authKeys.me()
 
 interface AuthContextValue {
   session: AuthSession | null
@@ -39,48 +43,20 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
-
-  const meQuery = useQuery({
-    queryKey: AUTH_ME_QUERY_KEY,
-    queryFn: () => authService.getCurrentUser(),
-    retry: false,
-    staleTime: 60 * 1000,
-    refetchOnWindowFocus: true,
-  })
+  const meQuery = useCurrentUser()
+  const loginMutation = useLogin()
+  const profileMutation = useUpdateProfile()
+  const logoutMutation = useLogout()
 
   useEffect(() => {
     return subscribeUnauthorized(() => {
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null)
-      void queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY })
+      clearTokens()
+      queryClient.setQueryData(authKeys.me(), null)
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== authKeys.all[0],
+      })
     })
   }, [queryClient])
-
-  const loginMutation = useMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) =>
-      authService.loginWithCredentials(email, password),
-    onSuccess: (nextSession) => {
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, nextSession)
-      void queryClient.invalidateQueries({ queryKey: ["clinic"] })
-    },
-  })
-
-  const profileMutation = useMutation({
-    mutationFn: (payload: UpdateProfilePayload) =>
-      authService.updateCurrentUser(payload),
-    onSuccess: (nextSession) => {
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, nextSession)
-    },
-  })
-
-  const logoutMutation = useMutation({
-    mutationFn: () => authService.logout(),
-    onSettled: () => {
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null)
-      queryClient.removeQueries({
-        predicate: (q) => q.queryKey[0] !== "auth",
-      })
-    },
-  })
 
   const loginWithCredentials = useCallback(
     async (email: string, password: string) => {
@@ -100,17 +76,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await logoutMutation.mutateAsync()
   }, [logoutMutation])
 
-  const selectClinic = useCallback(async (clinicId: string) => {
-    const current = queryClient.getQueryData<AuthSession | null>(AUTH_ME_QUERY_KEY)
-    if (!current || current.activeClinicId !== clinicId) {
-      throw new Error(
-        "Multi-clinic switching is not yet supported by Django: each user currently belongs to a single clinic (`user.clinic`)."
-      )
-    }
-  }, [queryClient])
+  const selectClinic = useCallback(
+    async (clinicId: string) => {
+      const current = queryClient.getQueryData<AuthSession | null>(authKeys.me())
+      if (!current || current.activeClinicId !== clinicId) {
+        throw new Error(
+          "Multi-clinic switching is not supported by the backend: each user is linked to one clinic (`user.clinic`)."
+        )
+      }
+    },
+    [queryClient]
+  )
 
   const refreshSession = useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY })
+    await queryClient.invalidateQueries({ queryKey: authKeys.me() })
   }, [queryClient])
 
   const session = meQuery.data ?? null

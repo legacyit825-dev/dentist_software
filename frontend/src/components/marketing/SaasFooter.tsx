@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Mail } from "lucide-react"
 import { useTranslations } from "next-intl"
 
+import { StaggerGroup } from "@/components/animations/StaggerGroup"
 import { SaasLogo } from "@/components/marketing/SaasLogo"
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher"
 import { Button } from "@/components/ui/button"
@@ -33,7 +34,12 @@ export function SaasFooter() {
   return (
     <footer className="bg-[#16324F] text-white">
       <div className="mx-auto max-w-[1280px] px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
+        <StaggerGroup
+          useBatch={false}
+          stagger={0.07}
+          y={16}
+          className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12"
+        >
           {/* Branding */}
           <div className="space-y-4 lg:col-span-4">
             <Link href="/" aria-label={tBrand("homeAria")}>
@@ -169,7 +175,7 @@ export function SaasFooter() {
               <span>{t("contactEmail")}</span>
             </a>
           </div>
-        </div>
+        </StaggerGroup>
 
         {/* Bottom Bar */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/15 pt-6 text-xs text-white/70 sm:flex-row">

@@ -1,22 +1,40 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios"
 
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+} from "@/lib/tokenStorage"
+
 /**
- * Shared Axios HTTP Client for Django REST Framework (`SessionAuthentication`).
+ * Centralized Axios HTTP Client configured for Django REST Framework + SimpleJWT.
  *
- * - Sends requests with `withCredentials: true` so HTTP-only `sessionid` and
- *   `csrftoken` cookies flow through the Next.js `/api/backend/*` proxy.
- * - Attaches `X-CSRFToken` from the `csrftoken` cookie on mutating requests.
- * - Never stores credentials, access tokens, or refresh tokens in JS storage.
+ * Features:
+ * - Reads API base URL from `NEXT_PUBLIC_API_BASE_URL` (defaults to `/api/backend` Next.js proxy -> `/v1/*`).
+ * - Automatically injects `Authorization: Bearer <access>` header.
+ * - Single-flight JWT refresh queue on `401 Unauthorized` (calls `POST /users/auth/token/refresh/`)
+ *   supporting `ROTATE_REFRESH_TOKENS = True` without simultaneous duplicate refresh calls or infinite loops.
+ * - Parses Django's uniform error envelope `{"detail": string, "errors": object | null}` into `ApiRequestError`.
  */
+
+export type FieldErrorMap = Record<string, string[]>
 
 export class ApiRequestError extends Error {
   status: number
+  fieldErrors: FieldErrorMap | null
   data: unknown
 
-  constructor(message: string, status: number, data?: unknown) {
+  constructor(
+    message: string,
+    status: number,
+    fieldErrors: FieldErrorMap | null = null,
+    data?: unknown
+  ) {
     super(message)
     this.name = "ApiRequestError"
     this.status = status
+    this.fieldErrors = fieldErrors
     this.data = data
   }
 }
@@ -32,52 +50,107 @@ export function subscribeUnauthorized(listener: UnauthorizedListener): () => voi
   }
 }
 
-function readBrowserCookie(name: string): string | null {
-  if (typeof document === "undefined") return null
-  const prefix = `${name}=`
-  const parts = document.cookie.split(";")
-  for (const part of parts) {
-    const trimmed = part.trim()
-    if (trimmed.startsWith(prefix)) {
-      return decodeURIComponent(trimmed.slice(prefix.length))
-    }
+function notifyUnauthorized(): void {
+  for (const listener of unauthorizedListeners) {
+    listener()
   }
-  return null
 }
 
-function extractDrfErrorMessage(error: AxiosError): string {
-  const data = error.response?.data
-  if (!data) {
-    return error.message || "Network request failed."
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean
+}
+
+function normalizeFieldErrors(raw: unknown): FieldErrorMap | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+  const result: FieldErrorMap = {}
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (Array.isArray(val)) {
+      result[key] = val.map((item) => String(item))
+    } else if (typeof val === "string") {
+      result[key] = [val]
+    }
   }
-  if (typeof data === "string") {
-    return data
+  return Object.keys(result).length > 0 ? result : null
+}
+
+function extractDrfError(error: AxiosError): {
+  message: string
+  fieldErrors: FieldErrorMap | null
+} {
+  if (!error.response) {
+    if (error.code === "ECONNABORTED") {
+      return {
+        message: "The server took too long to respond. Please try again.",
+        fieldErrors: null,
+      }
+    }
+    return {
+      message: "Unable to connect to the backend server. Please try again.",
+      fieldErrors: null,
+    }
   }
-  if (typeof data === "object" && data !== null) {
+
+  const data = error.response.data
+  if (typeof data === "string" && data.trim()) {
+    return { message: data, fieldErrors: null }
+  }
+
+  if (data && typeof data === "object") {
     const record = data as Record<string, unknown>
-    if (typeof record.detail === "string") {
-      return record.detail
-    }
-    if (Array.isArray(record.non_field_errors) && typeof record.non_field_errors[0] === "string") {
-      return record.non_field_errors[0]
-    }
-    for (const value of Object.values(record)) {
-      if (Array.isArray(value) && typeof value[0] === "string") {
-        return value[0]
+    const fieldErrors = normalizeFieldErrors(record.errors)
+
+    if (fieldErrors) {
+      const firstField = Object.values(fieldErrors)[0]?.[0]
+      if (firstField) {
+        return { message: firstField, fieldErrors }
       }
-      if (typeof value === "string") {
-        return value
+    }
+
+    if (typeof record.detail === "string" && record.detail.trim()) {
+      return { message: record.detail, fieldErrors }
+    }
+
+    if (
+      Array.isArray(record.non_field_errors) &&
+      typeof record.non_field_errors[0] === "string"
+    ) {
+      return {
+        message: record.non_field_errors[0],
+        fieldErrors: normalizeFieldErrors(record),
+      }
+    }
+
+    const legacyFields = normalizeFieldErrors(record)
+    if (legacyFields) {
+      const firstMsg = Object.values(legacyFields)[0]?.[0]
+      if (firstMsg) {
+        return { message: firstMsg, fieldErrors: legacyFields }
       }
     }
   }
-  return `Request failed with status ${error.response?.status ?? 500}.`
+
+  return {
+    message: `Request failed with status ${error.response.status}.`,
+    fieldErrors: null,
+  }
 }
 
-const MUTATING_METHODS = new Set(["post", "put", "patch", "delete"])
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/backend"
+
+function formatEndpointUrl(url: string): string {
+  const isExternalOrigin = API_BASE_URL.startsWith("http")
+  const [pathPart, queryPart] = url.split("?")
+  const normalizedPath = isExternalOrigin
+    ? pathPart.endsWith("/")
+      ? pathPart
+      : `${pathPart}/`
+    : pathPart.replace(/\/+$/, "") || "/"
+  return queryPart ? `${normalizedPath}?${queryPart}` : normalizedPath
+}
 
 export const apiClient = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/backend",
-  withCredentials: true,
+  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     Accept: "application/json",
@@ -85,33 +158,107 @@ export const apiClient = axios.create({
   },
 })
 
+let refreshPromise: Promise<string> | null = null
+
+async function refreshAccessToken(): Promise<string> {
+  if (refreshPromise) {
+    return refreshPromise
+  }
+
+  const refresh = getRefreshToken()
+  if (!refresh) {
+    clearTokens()
+    throw new Error("No refresh token available.")
+  }
+
+  refreshPromise = axios
+    .post<{ access: string; refresh?: string }>(
+      `${API_BASE_URL}${formatEndpointUrl("/users/auth/token/refresh")}`,
+      { refresh },
+      {
+        timeout: 15000,
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+      }
+    )
+    .then((response) => {
+      const { access, refresh: rotatedRefresh } = response.data
+      if (!access) {
+        throw new Error("Invalid refresh response from backend.")
+      }
+      setTokens(access, rotatedRefresh ?? refresh)
+      return access
+    })
+    .catch((err) => {
+      clearTokens()
+      notifyUnauthorized()
+      throw err
+    })
+    .finally(() => {
+      refreshPromise = null
+    })
+
+  return refreshPromise
+}
+
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const method = (config.method ?? "get").toLowerCase()
-  if (MUTATING_METHODS.has(method)) {
-    const csrfToken = readBrowserCookie("csrftoken")
-    if (csrfToken) {
-      config.headers.set("X-CSRFToken", csrfToken)
-    }
+  if (config.url) {
+    config.url = formatEndpointUrl(config.url)
+  }
+  const accessToken = getAccessToken()
+  if (accessToken) {
+    config.headers.set("Authorization", `Bearer ${accessToken}`)
   }
   return config
 })
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError) => {
+  async (error: AxiosError) => {
+    const originalRequest = error.config as RetryableRequestConfig | undefined
     const status = error.response?.status ?? 0
-    const url = error.config?.url ?? ""
-    const isAuthProbe =
-      url.includes("/users/auth/me") || url.includes("/users/auth/login")
+    const url = originalRequest?.url ?? ""
 
-    if ((status === 401 || status === 403) && !isAuthProbe) {
-      for (const listener of unauthorizedListeners) {
-        listener()
+    const isAuthEndpoint =
+      url.includes("/users/auth/login") ||
+      url.includes("/users/auth/token/refresh") ||
+      url.includes("/users/auth/logout") ||
+      url.includes("/users/auth/password-reset")
+
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isAuthEndpoint &&
+      getRefreshToken()
+    ) {
+      originalRequest._retry = true
+      try {
+        const nextAccessToken = await refreshAccessToken()
+        originalRequest.headers.set("Authorization", `Bearer ${nextAccessToken}`)
+        return apiClient(originalRequest)
+      } catch (refreshError) {
+        const extracted = extractDrfError(refreshError as AxiosError)
+        return Promise.reject(
+          new ApiRequestError(
+            extracted.message || "Your session has expired. Please sign in again.",
+            401,
+            extracted.fieldErrors
+          )
+        )
       }
     }
 
+    if (status === 401 && !isAuthEndpoint) {
+      clearTokens()
+      notifyUnauthorized()
+    }
+
+    const { message, fieldErrors } = extractDrfError(error)
     return Promise.reject(
-      new ApiRequestError(extractDrfErrorMessage(error), status, error.response?.data)
+      new ApiRequestError(message, status, fieldErrors, error.response?.data)
     )
   }
 )

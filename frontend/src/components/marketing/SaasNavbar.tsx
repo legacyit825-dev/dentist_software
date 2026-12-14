@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -10,16 +10,20 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  User,
   X,
 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
+import { Magnetic } from "@/components/animations/Magnetic"
 import { SaasLogo } from "@/components/marketing/SaasLogo"
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher"
 import { Badge } from "@/components/ui/badge"
+import { MOTION_CONFIG, scaledDuration } from "@/config/motion"
 import { ROLE_METADATA } from "@/config/roles"
 import { MARKETING_NAV_LINKS } from "@/data/marketingData"
+import { gsap, useGSAP } from "@/lib/gsap"
 import { useAuth } from "@/providers/AuthProvider"
 
 function getUserInitials(name: string, email: string): string {
@@ -40,7 +44,10 @@ export function SaasNavbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const headerRef = useRef<HTMLElement>(null)
+  const mobileDrawerRef = useRef<HTMLDivElement>(null)
   const profileDropdownRef = useRef<HTMLDivElement>(null)
+  const profileMenuPanelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     function handleScroll() {
@@ -50,6 +57,89 @@ export function SaasNavbar() {
     window.addEventListener("scroll", handleScroll, { passive: true })
     return () => window.removeEventListener("scroll", handleScroll)
   }, [])
+
+  // Calm slide-in on mount
+  useGSAP(
+    () => {
+      const header = headerRef.current
+      if (!header) return
+      const mm = gsap.matchMedia()
+      mm.add(MOTION_CONFIG.media.motionAllowed, () => {
+        gsap.from(header, {
+          y: -14,
+          opacity: 0,
+          duration: scaledDuration(0.5),
+          ease: MOTION_CONFIG.eases.out,
+          clearProps: "transform",
+        })
+      })
+    },
+    { scope: headerRef }
+  )
+
+  // Mobile drawer GSAP stagger timeline
+  useGSAP(
+    () => {
+      const drawer = mobileDrawerRef.current
+      if (!drawer || !mobileMenuOpen) return
+      const mm = gsap.matchMedia()
+      mm.add(MOTION_CONFIG.media.motionAllowed, () => {
+        const items = drawer.querySelectorAll("[data-mobile-nav-item]")
+        const tl = gsap.timeline()
+        tl.fromTo(
+          drawer,
+          { opacity: 0, y: -8 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: scaledDuration(0.28),
+            ease: MOTION_CONFIG.eases.out,
+            clearProps: "transform",
+          }
+        )
+        if (items.length > 0) {
+          tl.fromTo(
+            items,
+            { opacity: 0, x: -8 },
+            {
+              opacity: 1,
+              x: 0,
+              duration: scaledDuration(0.24),
+              stagger: 0.04,
+              ease: MOTION_CONFIG.eases.out,
+              clearProps: "transform",
+            },
+            "-=0.14"
+          )
+        }
+      })
+    },
+    { scope: headerRef, dependencies: [mobileMenuOpen] }
+  )
+
+  // Desktop profile menu entrance
+  useGSAP(
+    () => {
+      const menu = profileMenuPanelRef.current
+      if (!menu || !profileMenuOpen) return
+      const mm = gsap.matchMedia()
+      mm.add(MOTION_CONFIG.media.motionAllowed, () => {
+        gsap.fromTo(
+          menu,
+          { opacity: 0, y: -6, scale: 0.98 },
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            duration: scaledDuration(0.22),
+            ease: MOTION_CONFIG.eases.out,
+            clearProps: "transform",
+          }
+        )
+      })
+    },
+    { scope: headerRef, dependencies: [profileMenuOpen] }
+  )
 
   useEffect(() => {
     if (!profileMenuOpen) return
@@ -74,6 +164,32 @@ export function SaasNavbar() {
     }
   }, [profileMenuOpen])
 
+  function handleAnchorClick(
+    event: ReactMouseEvent<HTMLAnchorElement>,
+    href: string
+  ) {
+    if (!href.startsWith("#")) return
+    const target = document.querySelector(href)
+    if (!target) return
+    event.preventDefault()
+    setMobileMenuOpen(false)
+
+    const reduced = window.matchMedia(MOTION_CONFIG.media.reducedMotion).matches
+    if (reduced) {
+      target.scrollIntoView({ behavior: "auto" })
+      return
+    }
+    if (window.__lenis) {
+      window.__lenis.scrollTo(target as HTMLElement, { offset: -72, duration: 1.0 })
+      return
+    }
+    gsap.to(window, {
+      scrollTo: { y: target, offsetY: 72 },
+      duration: 0.85,
+      ease: MOTION_CONFIG.eases.out,
+    })
+  }
+
   async function handleLogout() {
     setProfileMenuOpen(false)
     setMobileMenuOpen(false)
@@ -88,12 +204,20 @@ export function SaasNavbar() {
 
   return (
     <header
+      ref={headerRef}
       className={cn(
-        "sticky top-0 z-40 w-full border-b border-[#E2E8F0] bg-white transition-shadow duration-200",
-        scrolled ? "shadow-sm" : "shadow-none"
+        "sticky top-0 z-40 w-full border-b border-[#E2E8F0] transition-all duration-300",
+        scrolled
+          ? "bg-white/90 shadow-sm backdrop-blur-md"
+          : "bg-white shadow-none"
       )}
     >
-      <div className="mx-auto flex h-18 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div
+        className={cn(
+          "mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-4 transition-[height] duration-300 sm:px-6 lg:px-8",
+          scrolled ? "h-16" : "h-18"
+        )}
+      >
         <Link
           href="/"
           className="rounded-md focus-visible:outline-2 focus-visible:outline-[#087E8B]"
@@ -111,9 +235,14 @@ export function SaasNavbar() {
             <a
               key={item.id}
               href={item.href}
-              className="rounded-md px-3.5 py-2 text-sm font-medium whitespace-nowrap text-[#16324F] transition-colors hover:bg-[#F8FAFC] hover:text-[#087E8B]"
+              onClick={(e) => handleAnchorClick(e, item.href)}
+              className="group relative rounded-md px-3.5 py-2 text-sm font-medium whitespace-nowrap text-[#16324F] transition-colors hover:text-[#087E8B]"
             >
-              {tNav(item.key)}
+              <span>{tNav(item.key)}</span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3.5 bottom-1.5 h-[2px] origin-left scale-x-0 rounded-full bg-[#087E8B] transition-transform duration-300 ease-out group-hover:scale-x-100 motion-reduce:transition-none"
+              />
             </a>
           ))}
         </nav>
@@ -162,6 +291,7 @@ export function SaasNavbar() {
 
                 {profileMenuOpen ? (
                   <div
+                    ref={profileMenuPanelRef}
                     role="menu"
                     className="absolute right-0 mt-2 w-72 rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-lg"
                   >
@@ -196,6 +326,15 @@ export function SaasNavbar() {
                         <LayoutDashboard className="size-4 text-[#087E8B]" />
                         <span>{tNav("openDashboard")}</span>
                       </Link>
+                      <Link
+                        href="/dashboard/account"
+                        role="menuitem"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#16324F] transition-colors hover:bg-[#DFF5F5]/60 hover:text-[#087E8B]"
+                      >
+                        <User className="size-4 text-[#087E8B]" />
+                        <span>Account &amp; Password</span>
+                      </Link>
                       <button
                         type="button"
                         role="menuitem"
@@ -218,13 +357,15 @@ export function SaasNavbar() {
               >
                 {tNav("login")}
               </Link>
-              <Link
-                href="/register-clinic"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#087E8B] px-4 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-[#087E8B]/90"
-              >
-                <span>{tNav("getStarted")}</span>
-                <ArrowRight className="size-4" />
-              </Link>
+              <Magnetic>
+                <Link
+                  href="/register-clinic"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#087E8B] px-4 text-sm font-medium whitespace-nowrap text-white transition-all duration-200 hover:bg-[#087E8B]/90 active:scale-[0.98]"
+                >
+                  <span>{tNav("getStarted")}</span>
+                  <ArrowRight className="size-4" />
+                </Link>
+              </Magnetic>
             </>
           )}
         </div>
@@ -249,6 +390,7 @@ export function SaasNavbar() {
       {mobileMenuOpen ? (
         <div
           id="saas-mobile-nav"
+          ref={mobileDrawerRef}
           className="border-t border-[#E2E8F0] bg-white px-4 py-4 lg:hidden"
         >
           <nav className="flex flex-col gap-1" aria-label={tNav("ariaMobile")}>
@@ -256,7 +398,11 @@ export function SaasNavbar() {
               <a
                 key={item.id}
                 href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
+                data-mobile-nav-item
+                onClick={(e) => {
+                  handleAnchorClick(e, item.href)
+                  setMobileMenuOpen(false)
+                }}
                 className="rounded-lg px-3.5 py-2.5 text-sm font-medium text-[#16324F] transition-colors hover:bg-[#F8FAFC] hover:text-[#087E8B]"
               >
                 {tNav(item.key)}

@@ -12,6 +12,9 @@ import {
   Users,
 } from "lucide-react"
 
+import { Counter } from "@/components/animations/Counter"
+import { InteractiveCard } from "@/components/animations/InteractiveCard"
+import { StaggerGroup } from "@/components/animations/StaggerGroup"
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
 import { Badge } from "@/components/ui/badge"
@@ -122,113 +125,142 @@ export default function ClinicDashboardPage() {
       >
         <div className="space-y-6">
           {/* Role-Aware Summary Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StaggerGroup
+            immediate
+            stagger={0.06}
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          >
             {canPatients ? (
-              <Card className="rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0">
-                <CardContent className="flex items-center justify-between px-6">
-                  <div>
-                    <p className="text-xs font-medium text-[#64748B]">
-                      {role === "DENTIST" ? "Clinic Patients" : "Registered Patients"}
-                    </p>
-                    <p className="mt-1 text-2xl font-semibold text-[#16324F]">
-                      {patients.length}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#087E8B]">
-                      Scoped to {activeClinic?.name}
-                    </p>
-                  </div>
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]">
-                    <Users className="size-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <InteractiveCard tilt={false}>
+                <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                  <CardContent className="flex items-center justify-between px-6">
+                    <div>
+                      <p className="text-xs font-medium text-[#64748B]">
+                        {role === "DENTIST" ? "Clinic Patients" : "Registered Patients"}
+                      </p>
+                      <p className="mt-1 text-2xl font-semibold text-[#16324F]">
+                        <Counter value={patients.length} immediate />
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#087E8B]">
+                        Scoped to {activeClinic?.name}
+                      </p>
+                    </div>
+                    <div
+                      data-card-icon
+                      className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]"
+                    >
+                      <Users className="size-5" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </InteractiveCard>
             ) : null}
 
             {canAppointments ? (
-              <Card className="rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0">
-                <CardContent className="flex items-center justify-between px-6">
-                  <div>
-                    <p className="text-xs font-medium text-[#64748B]">Appointments</p>
-                    <p className="mt-1 text-2xl font-semibold text-[#16324F]">
-                      {appointments.length}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#64748B]">
-                      {activeAppointmentsCount} active in clinic
-                    </p>
-                  </div>
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]">
-                    <Calendar className="size-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <InteractiveCard tilt={false}>
+                <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                  <CardContent className="flex items-center justify-between px-6">
+                    <div>
+                      <p className="text-xs font-medium text-[#64748B]">Appointments</p>
+                      <p className="mt-1 text-2xl font-semibold text-[#16324F]">
+                        <Counter value={appointments.length} immediate />
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#64748B]">
+                        {activeAppointmentsCount} active in clinic
+                      </p>
+                    </div>
+                    <div
+                      data-card-icon
+                      className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]"
+                    >
+                      <Calendar className="size-5" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </InteractiveCard>
             ) : null}
 
             {canClinical ? (
-              <Card className="rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0">
-                <CardContent className="flex items-center justify-between px-6">
-                  <div>
-                    <p className="text-xs font-medium text-[#64748B]">
-                      Clinical Visits
-                    </p>
-                    <p className="mt-1 text-2xl font-semibold text-[#16324F]">
-                      {visits.length}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#64748B]">
-                      {canPrescriptions
-                        ? `${prescriptions.length} prescriptions`
-                        : "Clinical record entries"}
-                    </p>
-                  </div>
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]">
-                    <FileText className="size-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <InteractiveCard tilt={false}>
+                <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                  <CardContent className="flex items-center justify-between px-6">
+                    <div>
+                      <p className="text-xs font-medium text-[#64748B]">
+                        Clinical Visits
+                      </p>
+                      <p className="mt-1 text-2xl font-semibold text-[#16324F]">
+                        <Counter value={visits.length} immediate />
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#64748B]">
+                        {canPrescriptions
+                          ? `${prescriptions.length} prescriptions`
+                          : "Clinical record entries"}
+                      </p>
+                    </div>
+                    <div
+                      data-card-icon
+                      className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]"
+                    >
+                      <FileText className="size-5" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </InteractiveCard>
             ) : null}
 
             {canTreatmentPlans ? (
-              <Card className="rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0">
-                <CardContent className="flex items-center justify-between px-6">
-                  <div>
-                    <p className="text-xs font-medium text-[#64748B]">
-                      Treatment Plans
-                    </p>
-                    <p className="mt-1 text-2xl font-semibold text-[#16324F]">
-                      {treatments.length}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#64748B]">
-                      {treatments.filter((t) => t.status !== "completed" && t.status !== "cancelled").length}{" "}
-                      active
-                    </p>
-                  </div>
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]">
-                    <ClipboardList className="size-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <InteractiveCard tilt={false}>
+                <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                  <CardContent className="flex items-center justify-between px-6">
+                    <div>
+                      <p className="text-xs font-medium text-[#64748B]">
+                        Treatment Plans
+                      </p>
+                      <p className="mt-1 text-2xl font-semibold text-[#16324F]">
+                        <Counter value={treatments.length} immediate />
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#64748B]">
+                        {treatments.filter((t) => t.status !== "completed" && t.status !== "cancelled").length}{" "}
+                        active
+                      </p>
+                    </div>
+                    <div
+                      data-card-icon
+                      className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]"
+                    >
+                      <ClipboardList className="size-5" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </InteractiveCard>
             ) : null}
 
             {!canClinical ? (
-              <Card className="rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0">
-                <CardContent className="flex items-center justify-between px-6">
-                  <div>
-                    <p className="text-xs font-medium text-[#64748B]">
-                      Clinic Services
-                    </p>
-                    <p className="mt-1 text-2xl font-semibold text-[#16324F]">
-                      {services.length}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#64748B]">
-                      Active catalog procedures
-                    </p>
-                  </div>
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]">
-                    <Stethoscope className="size-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <InteractiveCard tilt={false}>
+                <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                  <CardContent className="flex items-center justify-between px-6">
+                    <div>
+                      <p className="text-xs font-medium text-[#64748B]">
+                        Clinic Services
+                      </p>
+                      <p className="mt-1 text-2xl font-semibold text-[#16324F]">
+                        <Counter value={services.length} immediate />
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#64748B]">
+                        Active catalog procedures
+                      </p>
+                    </div>
+                    <div
+                      data-card-icon
+                      className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]"
+                    >
+                      <Stethoscope className="size-5" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </InteractiveCard>
             ) : null}
-          </div>
+          </StaggerGroup>
 
           {/* Appointments Schedule */}
           {canAppointments ? (

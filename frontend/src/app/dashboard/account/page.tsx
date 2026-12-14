@@ -1,0 +1,293 @@
+"use client"
+
+import { useState, type FormEvent } from "react"
+import { useRouter } from "next/navigation"
+import { Eye, EyeOff, KeyRound, User } from "lucide-react"
+
+import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
+import { DashboardShell } from "@/components/dashboard/DashboardShell"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { SUPPORTED_ROLES } from "@/config/roles"
+import { useChangePassword, useUpdateProfile } from "@/hooks/auth"
+import { ApiRequestError } from "@/lib/apiClient"
+import { useAuth } from "@/providers/AuthProvider"
+
+export default function AccountSecurityPage() {
+  const router = useRouter()
+  const { session, activeClinic } = useAuth()
+  const updateProfileMutation = useUpdateProfile()
+  const changePasswordMutation = useChangePassword()
+
+  const [fullName, setFullName] = useState(session?.fullName ?? "")
+  const [phone, setPhone] = useState(session?.phone ?? "")
+  const [specialization, setSpecialization] = useState(session?.specialization ?? "")
+  const [licenseNumber, setLicenseNumber] = useState(session?.licenseNumber ?? "")
+  const [profileNotice, setProfileNotice] = useState("")
+
+  const [currentPassword, setCurrentPassword] = useState("")
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [showPasswords, setShowPasswords] = useState(false)
+  const [passwordValidationError, setPasswordValidationError] = useState("")
+
+  async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (updateProfileMutation.isPending) return
+    setProfileNotice("")
+    await updateProfileMutation.mutateAsync({
+      name: fullName.trim(),
+      phone: phone.trim(),
+      specialization: specialization.trim(),
+      license_number: licenseNumber.trim(),
+    })
+    setProfileNotice("Account profile updated via PATCH /v1/users/auth/me/.")
+  }
+
+  async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (changePasswordMutation.isPending) return
+
+    if (!currentPassword || !newPassword) {
+      setPasswordValidationError("Please fill in your current and new passwords.")
+      return
+    }
+    if (newPassword.length < 8) {
+      setPasswordValidationError("New password must be at least 8 characters long.")
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordValidationError("New passwords do not match.")
+      return
+    }
+
+    setPasswordValidationError("")
+    try {
+      await changePasswordMutation.mutateAsync({
+        current_password: currentPassword,
+        new_password: newPassword,
+      })
+      router.push("/login?message=password-changed")
+    } catch {
+      // Displayed via changePasswordMutation.error below.
+    }
+  }
+
+  const profileError =
+    updateProfileMutation.error instanceof Error
+      ? updateProfileMutation.error.message
+      : ""
+
+  const passwordApiError =
+    changePasswordMutation.error instanceof ApiRequestError
+      ? changePasswordMutation.error
+      : changePasswordMutation.error instanceof Error
+        ? new ApiRequestError(changePasswordMutation.error.message, 0)
+        : null
+
+  const currentPasswordError = passwordApiError?.fieldErrors?.current_password?.[0]
+  const newPasswordError = passwordApiError?.fieldErrors?.new_password?.[0]
+  const passwordErrorMessage =
+    passwordValidationError || passwordApiError?.message || ""
+
+  return (
+    <ProtectedRouteGuard allowedRoles={SUPPORTED_ROLES} requireClinicSelection>
+      <DashboardShell
+        title="My Account & Password"
+        subtitle={`Profile and credentials for ${session?.email ?? "Authenticated User"}`}
+      >
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Profile Card */}
+          <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
+            <CardHeader className="px-6 pb-3">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
+                  <User className="size-4 text-[#087E8B]" />
+                  <span>Personal Profile</span>
+                </CardTitle>
+                {activeClinic ? (
+                  <Badge variant="outline">{activeClinic.name}</Badge>
+                ) : null}
+              </div>
+            </CardHeader>
+            <CardContent className="px-6">
+              {profileNotice ? (
+                <p
+                  className="mb-4 rounded-md border border-[#087E8B]/30 bg-[#DFF5F5] px-3 py-2 text-xs font-medium text-[#16324F]"
+                  role="status"
+                >
+                  {profileNotice}
+                </p>
+              ) : null}
+              {profileError ? (
+                <p
+                  className="mb-4 rounded-md border border-[#087E8B]/30 bg-[#DFF5F5] px-3 py-2 text-xs font-medium text-[#16324F]"
+                  role="alert"
+                >
+                  {profileError}
+                </p>
+              ) : null}
+
+              <form onSubmit={handleProfileSubmit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="acc-name">Full Name</Label>
+                  <Input
+                    id="acc-name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="acc-phone">Phone</Label>
+                  <Input
+                    id="acc-phone"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="acc-spec">Specialization</Label>
+                    <Input
+                      id="acc-spec"
+                      value={specialization}
+                      onChange={(e) => setSpecialization(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="acc-lic">License Number</Label>
+                    <Input
+                      id="acc-lic"
+                      value={licenseNumber}
+                      onChange={(e) => setLicenseNumber(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end pt-2">
+                  <Button
+                    type="submit"
+                    disabled={updateProfileMutation.isPending}
+                    className="bg-[#087E8B] px-5 text-white hover:bg-[#087E8B]/90"
+                  >
+                    {updateProfileMutation.isPending ? "Saving..." : "Save Profile"}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* Change Password Card */}
+          <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
+            <CardHeader className="px-6 pb-3">
+              <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
+                <KeyRound className="size-4 text-[#087E8B]" />
+                <span>Change Password</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-6">
+              <p className="mb-4 text-xs leading-relaxed text-[#64748B]">
+                Changing your password revokes active refresh tokens on Django and
+                requires signing in again with your updated credentials.
+              </p>
+
+              <form onSubmit={handlePasswordSubmit} className="space-y-4" noValidate>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cp-current">Current Password</Label>
+                  <div className="relative">
+                    <Input
+                      id="cp-current"
+                      type={showPasswords ? "text" : "password"}
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(e) => {
+                        setCurrentPassword(e.target.value)
+                        if (passwordValidationError) setPasswordValidationError("")
+                      }}
+                      className="pr-10"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswords((prev) => !prev)}
+                      aria-label={showPasswords ? "Hide passwords" : "Show passwords"}
+                      aria-pressed={showPasswords}
+                      className="absolute inset-y-0 right-0 flex items-center px-3 text-[#64748B] hover:text-[#087E8B]"
+                    >
+                      {showPasswords ? (
+                        <EyeOff className="size-4" />
+                      ) : (
+                        <Eye className="size-4" />
+                      )}
+                    </button>
+                  </div>
+                  {currentPasswordError ? (
+                    <p className="text-xs text-[#16324F]">{currentPasswordError}</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="cp-new">New Password</Label>
+                  <Input
+                    id="cp-new"
+                    type={showPasswords ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value)
+                      if (passwordValidationError) setPasswordValidationError("")
+                    }}
+                    placeholder="Minimum 8 characters"
+                    required
+                  />
+                  {newPasswordError ? (
+                    <p className="text-xs text-[#16324F]">{newPasswordError}</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="cp-confirm">Confirm New Password</Label>
+                  <Input
+                    id="cp-confirm"
+                    type={showPasswords ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value)
+                      if (passwordValidationError) setPasswordValidationError("")
+                    }}
+                    required
+                  />
+                </div>
+
+                {passwordErrorMessage ? (
+                  <p
+                    className="rounded-md border border-[#087E8B]/30 bg-[#DFF5F5] px-3 py-2 text-xs font-medium text-[#16324F]"
+                    role="alert"
+                  >
+                    {passwordErrorMessage}
+                  </p>
+                ) : null}
+
+                <div className="flex justify-end pt-2">
+                  <Button
+                    type="submit"
+                    disabled={changePasswordMutation.isPending}
+                    className="bg-[#087E8B] px-5 text-white hover:bg-[#087E8B]/90"
+                  >
+                    {changePasswordMutation.isPending
+                      ? "Updating Password..."
+                      : "Update Password"}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      </DashboardShell>
+    </ProtectedRouteGuard>
+  )
+}

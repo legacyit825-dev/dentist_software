@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import {
   Calendar,
   CheckCircle2,
@@ -10,9 +10,13 @@ import {
 import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
+import { Reveal } from "@/components/animations/Reveal"
 import { SectionHeader } from "@/components/shared/SectionHeader"
 import { Badge } from "@/components/ui/badge"
+import { MOTION_CONFIG } from "@/config/motion"
 import { TEAM_ROLE_IDS, type TeamRoleTabId } from "@/data/marketingData"
+import { tabCrossfade } from "@/lib/animations"
+import { gsap, useGSAP } from "@/lib/gsap"
 
 function renderRoleIcon(id: TeamRoleTabId, active: boolean) {
   const cls = cn("size-4 shrink-0", active ? "text-[#087E8B]" : "text-[#64748B]")
@@ -29,6 +33,24 @@ function renderRoleIcon(id: TeamRoleTabId, active: boolean) {
 export function TeamRolesSection() {
   const t = useTranslations("TeamRoles")
   const [selectedRole, setSelectedRole] = useState<TeamRoleTabId>("clinic-admin")
+  const panelRef = useRef<HTMLDivElement>(null)
+  const mountedRef = useRef(false)
+
+  useGSAP(
+    () => {
+      if (!mountedRef.current) {
+        mountedRef.current = true
+        return
+      }
+      const panel = panelRef.current
+      if (!panel) return
+      const mm = gsap.matchMedia()
+      mm.add(MOTION_CONFIG.media.motionAllowed, () => {
+        tabCrossfade(panel)
+      })
+    },
+    { scope: panelRef, dependencies: [selectedRole] }
+  )
 
   const highlights = t.raw(`items.${selectedRole}.highlights`) as string[]
 
@@ -38,51 +60,54 @@ export function TeamRolesSection() {
       className="border-t border-[#E2E8F0] bg-[#F8FAFC] py-16 sm:py-20"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-        <div data-reveal-group className="mb-12">
-          <div data-reveal-item>
-            <SectionHeader
-              eyebrow={t("eyebrow")}
-              title={t("heading")}
-              description={t("description")}
-            />
-          </div>
-        </div>
+        <Reveal className="mb-12">
+          <SectionHeader
+            eyebrow={t("eyebrow")}
+            title={t("heading")}
+            description={t("description")}
+          />
+        </Reveal>
 
         {/* Role Selector Tabs */}
-        <div
-          data-reveal-group
-          className="mb-8 flex flex-wrap justify-center gap-2"
-          role="tablist"
-          aria-label="Dental Clinic Team Roles"
-        >
-          {TEAM_ROLE_IDS.map((roleId) => {
-            const active = selectedRole === roleId
-            return (
-              <button
-                key={roleId}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSelectedRole(roleId)}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors",
-                  active
-                    ? "border-[#087E8B] bg-white text-[#087E8B] shadow-xs"
-                    : "border-[#E2E8F0] bg-white/70 text-[#16324F] hover:border-[#087E8B]/40 hover:bg-white"
-                )}
-              >
-                {renderRoleIcon(roleId, active)}
-                <span>{t(`items.${roleId}.title`)}</span>
-              </button>
-            )
-          })}
-        </div>
+        <Reveal delay={0.08}>
+          <div
+            className="mb-8 flex flex-wrap justify-center gap-2"
+            role="tablist"
+            aria-label="Dental Clinic Team Roles"
+          >
+            {TEAM_ROLE_IDS.map((roleId) => {
+              const active = selectedRole === roleId
+              return (
+                <button
+                  key={roleId}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedRole(roleId)}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.98]",
+                    active
+                      ? "border-[#087E8B] bg-white text-[#087E8B] shadow-xs"
+                      : "border-[#E2E8F0] bg-white/70 text-[#16324F] hover:border-[#087E8B]/40 hover:bg-white"
+                  )}
+                >
+                  {renderRoleIcon(roleId, active)}
+                  <span>{t(`items.${roleId}.title`)}</span>
+                </button>
+              )
+            })}
+          </div>
+        </Reveal>
 
         {/* Role Detail + Interface Preview */}
-        <div
-          data-reveal-group
-          className="grid grid-cols-1 items-center gap-8 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8 lg:grid-cols-12"
+        <Reveal
+          delay={0.14}
+          className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8"
         >
+          <div
+            ref={panelRef}
+            className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12"
+          >
           <div data-reveal-item className="space-y-4 lg:col-span-6">
             <Badge>{t(`items.${selectedRole}.roleBadge`)}</Badge>
             <h3 className="text-2xl font-semibold text-[#16324F]">
@@ -153,7 +178,8 @@ export function TeamRolesSection() {
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </Reveal>
+    </div>
+  </section>
   )
 }

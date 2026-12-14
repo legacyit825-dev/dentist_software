@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 
+import { Reveal } from "@/components/animations/Reveal"
 import { ClinicLogo } from "@/components/shared/ClinicLogo"
 
 interface AuthShellProps {
@@ -36,7 +37,9 @@ export function AuthShell({
       </header>
 
       <main className={`mx-auto w-full ${maxWidthClass} px-4 py-10 sm:px-6 lg:px-8`}>
-        {children}
+        <Reveal immediate distance={14} duration={0.5}>
+          {children}
+        </Reveal>
       </main>
     </div>
   )
