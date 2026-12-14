@@ -18,8 +18,20 @@ def notify(user, *, title, message="", type=None, channel=None, clinic=None):
     )
 
 
-def notify_clinic_admins(clinic, *, title, message="", type=None, channel=None):
-    """Create a notification for every active clinic-admin in a clinic."""
+def notify_clinic_admins(
+    clinic,
+    *,
+    title,
+    message="",
+    type=None,
+    channel=None,
+    extra_users=None,
+):
+    """Create a notification for every active clinic-admin in a clinic.
+
+    ``extra_users`` adds additional recipients (for example the dentist
+    assigned to an appointment) without creating duplicates.
+    """
     from apps.users.models import User
 
     admins = User.objects.filter(
@@ -27,6 +39,11 @@ def notify_clinic_admins(clinic, *, title, message="", type=None, channel=None):
         role__slug="clinic-admin",
         is_active=True,
     )
+    recipients = {user.pk: user for user in admins}
+    for user in extra_users or []:
+        if user is not None:
+            recipients.setdefault(user.pk, user)
+
     return [
         notify(
             user,
@@ -36,7 +53,7 @@ def notify_clinic_admins(clinic, *, title, message="", type=None, channel=None):
             channel=channel,
             clinic=clinic,
         )
-        for user in admins
+        for user in recipients.values()
     ]
 
 

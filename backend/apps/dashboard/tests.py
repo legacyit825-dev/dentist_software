@@ -147,6 +147,7 @@ class DashboardApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_appointment_overview(self):
+        self._subscribe("pro")
         later = self.morning + timedelta(hours=1)
         Appointment.objects.create(
             clinic=self.clinic,
@@ -168,12 +169,32 @@ class DashboardApiTests(TestCase):
         self.assertEqual(data["upcoming"][0]["status"], "booked")
 
     def test_patient_overview(self):
+        self._subscribe("pro")
         response = self.client.get("/v1/dashboard/patients/?period=daily")
         self.assertEqual(response.status_code, 200)
         data = response.data
         self.assertEqual(data["total"], 2)
         self.assertEqual(data["series"][0]["count"], 2)
         self.assertEqual(data["series"][0]["period"], self.today.isoformat())
+
+    def test_advanced_dashboard_requires_plan(self):
+        for path in (
+            "/v1/dashboard/appointments/",
+            "/v1/dashboard/patients/",
+        ):
+            self.assertEqual(self.client.get(path).status_code, 403)
+
+        self._subscribe("basic")
+        self.assertEqual(
+            self.client.get("/v1/dashboard/appointments/").status_code,
+            403,
+        )
+
+        self._subscribe("pro")
+        self.assertEqual(
+            self.client.get("/v1/dashboard/appointments/").status_code,
+            200,
+        )
 
     def test_dashboard_is_clinic_scoped(self):
         other_clinic = Clinic.objects.create(name="Beta Dental")

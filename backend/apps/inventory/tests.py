@@ -1,10 +1,13 @@
 from decimal import Decimal
 
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.clinics.models import Clinic
 from apps.inventory.models import InventoryItem, StockTransaction
+from apps.notifications.models import Notification
+from apps.subscriptions.models import Plan, Subscription
 from apps.users.models import Role, User
 
 
@@ -18,6 +21,11 @@ class InventoryApiTests(TestCase):
             name="Store Keeper",
             clinic=self.clinic,
             role=Role.objects.get(slug="clinic-admin"),
+        )
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
         )
         self.client.force_authenticate(user=self.staff)
 
@@ -139,8 +147,46 @@ class InventoryApiTests(TestCase):
             clinic=other_clinic,
             role=Role.objects.get(slug="clinic-admin"),
         )
+        Subscription.objects.create(
+            clinic=other_clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
+        )
         self.client.force_authenticate(user=outsider)
 
         response = self.client.get("/v1/inventory/items/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 0)
+
+    def test_crossing_reorder_level_notifies_admins_once(self):
+        item = InventoryItem.objects.create(
+            clinic=self.clinic,
+            name="Gloves",
+            quantity=Decimal("10.00"),
+            reorder_level=Decimal("5.00"),
+        )
+
+        response = self._transact(item, "out", "6.00")
+        self.assertEqual(response.status_code, 201)
+        notifications = Notification.objects.filter(
+            type=Notification.Type.LOW_STOCK
+        )
+        self.assertEqual(notifications.count(), 1)
+        self.assertEqual(notifications.get().user, self.staff)
+
+        second = self._transact(item, "out", "1.00")
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(
+            Notification.objects.filter(
+                type=Notification.Type.LOW_STOCK
+            ).count(),
+            1,
+        )
+
+    def test_inventory_requires_plan_feature(self):
+        Subscription.objects.filter(clinic=self.clinic).update(
+            plan=Plan.objects.get(slug="basic")
+        )
+        response = self.client.get("/v1/inventory/items/")
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("plan", response.data["detail"].lower())

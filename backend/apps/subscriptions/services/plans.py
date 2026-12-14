@@ -57,3 +57,11 @@ def can_add_staff(clinic, on_date=None):
 
     count = User.objects.filter(clinic=clinic).count()
     return within_limit(clinic, "max_staff", count, on_date)
+
+
+def can_add_patient(clinic, on_date=None):
+    """True when the clinic can add another patient record."""
+    from apps.patients.models import Patient
+
+    count = Patient.objects.filter(clinic=clinic).count()
+    return within_limit(clinic, "max_patients", count, on_date)

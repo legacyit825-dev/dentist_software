@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.billing.models import Invoice, InvoiceItem, Payment
@@ -108,6 +109,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
+    @extend_schema_field(serializers.CharField())
     def get_balance(self, obj):
         return f"{obj.total - obj.paid_amount:.2f}"
 

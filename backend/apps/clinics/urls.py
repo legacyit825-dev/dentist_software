@@ -1,5 +1,13 @@
 """App URL contract."""
 
-from apps.clinics.router import urls_patterns
+from django.urls import path
 
-urlpatterns = urls_patterns
+from apps.clinics.views.clinics import ClinicProfileView
+
+urlpatterns = [
+    path(
+        "current/",
+        ClinicProfileView.as_view(),
+        name="clinic-current",
+    ),
+]

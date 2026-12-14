@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 
 from apps.billing.models import Invoice, Payment
 from apps.clinics.models import Clinic
+from apps.notifications.models import Notification
 from apps.patients.models import Patient
 from apps.services.models import Service
 from apps.users.models import Role, User
@@ -20,6 +21,13 @@ class BillingApiTests(TestCase):
             name="Front Desk",
             clinic=self.clinic,
             role=Role.objects.get(slug="receptionist"),
+        )
+        self.admin = User.objects.create_user(
+            "admin@alpha.test",
+            "pw",
+            name="Admin",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="clinic-admin"),
         )
         self.patient = Patient.objects.create(
             clinic=self.clinic,
@@ -71,6 +79,44 @@ class BillingApiTests(TestCase):
         self.assertEqual(issued.status_code, 200)
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, "issued")
+
+    def test_issue_and_payment_notify_admins(self):
+        self._create_invoice()
+        invoice = Invoice.objects.get()
+        self.client.post(f"/v1/billing/{invoice.pk}/issue/", format="json")
+        self.assertEqual(
+            Notification.objects.filter(
+                user=self.admin,
+                type=Notification.Type.SYSTEM,
+            ).count(),
+            1,
+        )
+
+        payment = self.client.post(
+            "/v1/billing/payments/",
+            {"invoice": invoice.pk, "amount": "50.00", "method": "cash"},
+            format="json",
+        )
+        self.assertEqual(payment.status_code, 201)
+        self.assertEqual(
+            Notification.objects.filter(
+                user=self.admin,
+                type=Notification.Type.PAYMENT,
+            ).count(),
+            1,
+        )
+
+        self.client.post(
+            f"/v1/billing/payments/{payment.data['id']}/void/",
+            format="json",
+        )
+        self.assertEqual(
+            Notification.objects.filter(
+                user=self.admin,
+                type=Notification.Type.PAYMENT,
+            ).count(),
+            2,
+        )
 
     def test_payments_update_invoice_status(self):
         self._create_invoice()

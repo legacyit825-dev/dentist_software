@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.test import TestCase
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.clinics.models import Clinic
 from apps.subscriptions.models import Plan, Subscription
@@ -108,3 +109,79 @@ class PlanGatingTests(TestCase):
                 role=role,
             )
         self.assertFalse(can_add_staff(self.clinic))
+
+
+class SubscriptionApiTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Subs Dental")
+        self.other_clinic = Clinic.objects.create(name="Other Dental")
+        self.user = User.objects.create_user(
+            "front@subs.test",
+            "pw",
+            name="Front Desk",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="receptionist"),
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_plans_require_authentication(self):
+        response = APIClient().get("/v1/subscriptions/plans/")
+        self.assertEqual(response.status_code, 401)
+
+    def test_list_plans(self):
+        response = self.client.get("/v1/subscriptions/plans/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 3)
+        self.assertEqual(response.data["results"][0]["slug"], "basic")
+
+    def test_retrieve_plan(self):
+        plan = Plan.objects.get(slug="pro")
+        response = self.client.get(f"/v1/subscriptions/plans/{plan.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["inventory_enabled"])
+        self.assertEqual(response.data["max_staff"], 10)
+
+    def test_current_is_null_without_subscription(self):
+        response = self.client.get("/v1/subscriptions/current/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data)
+
+    def test_current_returns_active_subscription(self):
+        expired = Plan.objects.get(slug="basic")
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=expired,
+            starts_on=timezone.localdate() - timedelta(days=60),
+            ends_on=timezone.localdate() - timedelta(days=30),
+        )
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
+        )
+
+        response = self.client.get("/v1/subscriptions/current/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["plan"]["slug"], "pro")
+        self.assertEqual(response.data["status"], Subscription.Status.ACTIVE)
+
+    def test_list_is_scoped_to_clinic(self):
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="basic"),
+            starts_on=timezone.localdate(),
+        )
+        Subscription.objects.create(
+            clinic=self.other_clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
+        )
+
+        response = self.client.get("/v1/subscriptions/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(
+            response.data["results"][0]["clinic"],
+            self.clinic.pk,
+        )

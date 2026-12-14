@@ -1,13 +1,21 @@
 """Tests for cross-cutting middleware and permission behaviour."""
 
-from django.test import TestCase
+from io import StringIO
+
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.appointments.models import Appointment, QueueEntry
+from apps.billing.models import Invoice, Payment
 from apps.clinics.models import Clinic
+from apps.inventory.models import InventoryItem
 from apps.patients.models import Patient
+from apps.records.models import Prescription, Visit
 from apps.services.models import Service
 from apps.subscriptions.models import Plan, Subscription
+from apps.treatments.models import Treatment
 from apps.users.models import Permission, Role, User
 
 
@@ -97,6 +105,11 @@ class PermissionEnforcementTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_clinic_admin_can_manage_inventory(self):
+        Subscription.objects.create(
+            clinic=self.clinic,
+            plan=Plan.objects.get(slug="pro"),
+            starts_on=timezone.localdate(),
+        )
         self.client.force_authenticate(user=self.admin)
         response = self.client.post(
             "/v1/inventory/items/",
@@ -173,3 +186,182 @@ class PermissionEnforcementTests(TestCase):
             Permission.objects.count(),
         )
         self.assertIn("inventory-manage", response.data["permissions"])
+
+
+class ApiContractTests(TestCase):
+    def test_openapi_schema_is_available(self):
+        response = APIClient().get("/v1/schema/")
+        self.assertEqual(response.status_code, 200)
+
+    def test_swagger_ui_is_available(self):
+        response = APIClient().get("/v1/docs/")
+        self.assertEqual(response.status_code, 200)
+
+    def test_schema_documents_error_envelope(self):
+        response = APIClient().get("/v1/schema/")
+        self.assertIn(b"ErrorEnvelope", response.content)
+
+    @override_settings(API_DOCS_ENABLED=False)
+    def test_docs_can_be_disabled(self):
+        for path in ("/v1/schema/", "/v1/docs/", "/v1/redoc/"):
+            response = APIClient().get(path)
+            self.assertEqual(response.status_code, 404)
+
+    @override_settings(DEBUG=False)
+    def test_unmatched_route_uses_error_envelope(self):
+        response = APIClient().get("/v1/does-not-exist/")
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("detail", response.json())
+        self.assertIsNone(response.json()["errors"])
+
+    def test_healthz_reports_ok(self):
+        response = APIClient().get("/healthz/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "ok")
+        self.assertEqual(response.data["database"], "up")
+
+    def test_unauthenticated_error_envelope(self):
+        response = APIClient().get("/v1/patients/")
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("detail", response.data)
+        self.assertIn("errors", response.data)
+        self.assertIsNone(response.data["errors"])
+
+    def test_validation_error_envelope(self):
+        response = APIClient().post(
+            "/v1/users/auth/login/",
+            {},
+            format="json",
+            REMOTE_ADDR="10.10.10.10",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["detail"], "Validation failed.")
+        self.assertIn("email", response.data["errors"])
+        self.assertIn("password", response.data["errors"])
+
+
+class QueryParameterTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Query Dental")
+        self.user = User.objects.create_user(
+            "front@query.test",
+            "pw",
+            name="Front Desk",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="receptionist"),
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_invalid_bool_is_rejected(self):
+        response = self.client.get("/v1/notifications/?is_read=maybe")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("is_read", response.data["errors"])
+
+    def test_invalid_date_is_rejected(self):
+        response = self.client.get("/v1/appointments/?date=not-a-date")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("date", response.data["errors"])
+
+    def test_invalid_int_is_rejected(self):
+        response = self.client.get("/v1/billing/?patient=abc")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("patient", response.data["errors"])
+
+    def test_invalid_choice_is_rejected(self):
+        response = self.client.get("/v1/billing/?status=nope")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("status", response.data["errors"])
+
+    def test_valid_filters_are_accepted(self):
+        response = self.client.get("/v1/appointments/?status=booked")
+        self.assertEqual(response.status_code, 200)
+        response = self.client.get("/v1/notifications/?is_read=false")
+        self.assertEqual(response.status_code, 200)
+
+    def test_schema_documents_query_parameters(self):
+        response = APIClient().get("/v1/schema/")
+        document = response.content.decode()
+        for name in ("low_stock", "is_read", "tooth_number", "date"):
+            self.assertIn(name, document)
+
+
+class SeedDemoCommandTests(TestCase):
+    def _seed(self):
+        output = StringIO()
+        call_command("seed_demo", stdout=output)
+        return output.getvalue()
+
+    def test_seed_creates_demo_data(self):
+        output = self._seed()
+        self.assertIn("Demo data ready", output)
+        clinic = Clinic.objects.get(slug="demo-clinic")
+        self.assertEqual(clinic.users.count(), 3)
+        self.assertEqual(Service.objects.filter(clinic=clinic).count(), 4)
+        self.assertEqual(Patient.objects.filter(clinic=clinic).count(), 5)
+        self.assertEqual(Appointment.objects.filter(clinic=clinic).count(), 5)
+        self.assertEqual(InventoryItem.objects.filter(clinic=clinic).count(), 4)
+        self.assertTrue(
+            Subscription.objects.filter(
+                clinic=clinic,
+                status=Subscription.Status.ACTIVE,
+            ).exists()
+        )
+        self.assertTrue(Visit.objects.filter(clinic=clinic).exists())
+        self.assertTrue(Treatment.objects.filter(clinic=clinic).exists())
+        self.assertTrue(Prescription.objects.filter(clinic=clinic).exists())
+        self.assertTrue(Invoice.objects.filter(clinic=clinic).exists())
+        self.assertTrue(Payment.objects.filter(clinic=clinic).exists())
+
+    def test_seed_is_idempotent(self):
+        self._seed()
+        counts = (
+            Clinic.objects.count(),
+            User.objects.count(),
+            Service.objects.count(),
+            Patient.objects.count(),
+            Appointment.objects.count(),
+            QueueEntry.objects.count(),
+            InventoryItem.objects.count(),
+            Visit.objects.count(),
+            Treatment.objects.count(),
+            Prescription.objects.count(),
+            Invoice.objects.count(),
+            Payment.objects.count(),
+        )
+        self._seed()
+        self.assertEqual(
+            counts,
+            (
+                Clinic.objects.count(),
+                User.objects.count(),
+                Service.objects.count(),
+                Patient.objects.count(),
+                Appointment.objects.count(),
+                QueueEntry.objects.count(),
+                InventoryItem.objects.count(),
+                Visit.objects.count(),
+                Treatment.objects.count(),
+                Prescription.objects.count(),
+                Invoice.objects.count(),
+                Payment.objects.count(),
+            ),
+        )
+
+    def test_seed_sets_known_credentials_and_roles(self):
+        self._seed()
+        admin = User.objects.get(email="admin@demo.local")
+        self.assertTrue(admin.check_password("DemoPass123!"))
+        self.assertEqual(admin.role.slug, "clinic-admin")
+        self.assertTrue(
+            User.objects.filter(
+                email="dentist@demo.local",
+                role__slug="dentist",
+            ).exists()
+        )
+        self.assertTrue(
+            User.objects.filter(
+                email="reception@demo.local",
+                role__slug="receptionist",
+            ).exists()
+        )

@@ -2,6 +2,7 @@
 
 from django.db import models
 
+from apps.clinics.services.sequences import allocate_number
 from apps.utils.models.base_model import ClinicScopedSoftDeleteModel
 from apps.utils.xlib.slugs import unique_slugify
 
@@ -64,7 +65,8 @@ class Patient(ClinicScopedSoftDeleteModel):
                 highest = max(highest, int(code[len(prefix) :]))
             except (TypeError, ValueError):
                 continue
-        return f"{prefix}{highest + 1:04d}"
+        value = allocate_number(self.clinic, "patient", start=highest)
+        return f"{prefix}{value:04d}"
 
     def save(self, *args, **kwargs):
         if not self.slug:

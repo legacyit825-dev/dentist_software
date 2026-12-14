@@ -13,6 +13,18 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
+API_DOCS_ENABLED = os.environ.get(
+    "API_DOCS_ENABLED",
+    "true" if DEBUG else "false",
+).lower() in ("1", "true", "yes")
+
+FRONTEND_URL = os.environ.get(
+    "FRONTEND_URL",
+    "http://localhost:5173",
+).rstrip("/")
+PASSWORD_RESET_TIMEOUT = int(
+    os.environ.get("PASSWORD_RESET_TIMEOUT", 3600)
+)
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -28,6 +40,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "corsheaders",
+    "drf_spectacular",
     "rest_framework",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
@@ -136,6 +149,48 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "apps.utils.commons.exceptions.api_exception_handler",
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.environ.get("LOGIN_THROTTLE_RATE", "10/min"),
+        "password-reset": os.environ.get(
+            "PASSWORD_RESET_THROTTLE_RATE",
+            "5/hour",
+        ),
+    },
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Dentist App API",
+    "DESCRIPTION": (
+        "Multi-tenant dental clinic management API. "
+        "All endpoints are versioned under /v1/ and use JWT bearer auth. "
+        "Every non-2xx response returns "
+        '{"detail": string, "errors": object|null}; `errors` is a field map '
+        "for validation failures."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SORT_OPERATIONS": False,
+    "POSTPROCESSING_HOOKS": [
+        "apps.utils.commons.schema.add_error_responses",
+    ],
+    "TAGS": [
+        {"name": "Auth", "description": "JWT login, refresh, logout, profile."},
+        {"name": "Clinic", "description": "Clinic profile, plans and subscription."},
+        {"name": "Staff", "description": "Clinic staff accounts and roles."},
+        {"name": "Patients", "description": "Patients and medical history."},
+        {"name": "Appointments", "description": "Appointments and live queue."},
+        {"name": "Records", "description": "Visits, tooth records, prescriptions."},
+        {"name": "Treatments", "description": "Treatments and follow-ups."},
+        {"name": "Services", "description": "Clinic service catalog."},
+        {"name": "Billing", "description": "Invoices and payments."},
+        {"name": "Inventory", "description": "Stock items and movements."},
+        {"name": "Notifications", "description": "Current user's inbox."},
+        {"name": "Dashboard", "description": "Aggregated clinic metrics."},
+        {"name": "System", "description": "Health and error metadata."},
+    ],
 }
 
 SIMPLE_JWT = {

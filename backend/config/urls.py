@@ -3,8 +3,23 @@
 from django.contrib import admin
 from django.urls import include, path
 
+from apps.utils.views.docs import RedocView, SchemaView, SwaggerView
+from apps.utils.views.health import HealthView
+
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("healthz/", HealthView.as_view(), name="healthz"),
+    path("v1/schema/", SchemaView.as_view(), name="schema"),
+    path(
+        "v1/docs/",
+        SwaggerView.as_view(url_name="schema"),
+        name="swagger-ui",
+    ),
+    path(
+        "v1/redoc/",
+        RedocView.as_view(url_name="schema"),
+        name="redoc",
+    ),
     path("v1/clinics/", include("apps.clinics.urls")),
     path("v1/subscriptions/", include("apps.subscriptions.urls")),
     path("v1/users/", include("apps.users.urls")),
@@ -19,3 +34,6 @@ urlpatterns = [
     path("v1/dashboard/", include("apps.dashboard.urls")),
     path("v1/utils/", include("apps.utils.urls")),
 ]
+
+handler404 = "apps.utils.views.errors.not_found"
+handler500 = "apps.utils.views.errors.server_error"
