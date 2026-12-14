@@ -1,2 +1,0 @@
-from apps.users.models.roles import *  # noqa: F401,F403
-from apps.users.models.users import *  # noqa: F401,F403
