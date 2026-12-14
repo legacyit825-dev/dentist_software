@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { FilePlus2, Pill } from "lucide-react"
+import { FilePlus2, Layers } from "lucide-react"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
@@ -27,253 +27,281 @@ export default function ClinicClinicalRecordsPage() {
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
+  const canWrite = hasPermission(session?.activeRole, "clinical:write", activeClinic)
 
-  const canClinicalWrite = hasPermission(session?.activeRole, "clinical:write")
-  const canRxRead = hasPermission(session?.activeRole, "prescriptions:read")
-  const canRxWrite = hasPermission(session?.activeRole, "prescriptions:write")
+  const [visitDialogOpen, setVisitDialogOpen] = useState(false)
+  const [toothDialogOpen, setToothDialogOpen] = useState(false)
 
-  const [noteDialogOpen, setNoteDialogOpen] = useState(false)
-  const [rxDialogOpen, setRxDialogOpen] = useState(false)
-
-  const [patientName, setPatientName] = useState("")
-  const [toothNotation, setToothNotation] = useState("")
+  const [visitPatientId, setVisitPatientId] = useState("")
+  const [visitDentistId, setVisitDentistId] = useState(session?.userId ?? "")
+  const [visitDate, setVisitDate] = useState(new Date().toISOString().slice(0, 10))
+  const [chiefComplaint, setChiefComplaint] = useState("")
   const [diagnosis, setDiagnosis] = useState("")
-  const [treatmentPerformed, setTreatmentPerformed] = useState("")
-  const [clinicalNote, setClinicalNote] = useState("")
+  const [visitNotes, setVisitNotes] = useState("")
 
-  const [rxPatient, setRxPatient] = useState("")
-  const [medication, setMedication] = useState("")
-  const [dosage, setDosage] = useState("")
-  const [duration, setDuration] = useState("")
+  const [toothPatientId, setToothPatientId] = useState("")
+  const [toothNumber, setToothNumber] = useState("19")
+  const [surface, setSurface] = useState("Occlusal")
+  const [condition, setCondition] = useState("")
+  const [toothNotes, setToothNotes] = useState("")
 
-  const { data: records = [] } = useQuery({
-    queryKey: ["clinic", clinicId, "clinical"],
-    queryFn: () => clinicApiService.getClinicalRecords(session, clinicId),
+  const { data: visits = [] } = useQuery({
+    queryKey: ["clinic", clinicId, "visits"],
+    queryFn: () => clinicApiService.getVisits(),
     enabled: Boolean(session && clinicId),
   })
 
-  const { data: prescriptions = [] } = useQuery({
-    queryKey: ["clinic", clinicId, "prescriptions"],
-    queryFn: () => clinicApiService.getPrescriptions(session, clinicId),
-    enabled: Boolean(session && clinicId && canRxRead),
+  const { data: toothRecords = [] } = useQuery({
+    queryKey: ["clinic", clinicId, "tooth-records"],
+    queryFn: () => clinicApiService.getToothRecords(),
+    enabled: Boolean(session && clinicId),
   })
 
-  async function handleCreateRecord(event: FormEvent<HTMLFormElement>) {
+  const { data: patients = [] } = useQuery({
+    queryKey: ["clinic", clinicId, "patients"],
+    queryFn: () => clinicApiService.getPatients(),
+    enabled: Boolean(session && clinicId),
+  })
+
+  const patientMap = new Map(
+    patients.map((p) => [p.id, `${p.first_name} ${p.last_name}`.trim()])
+  )
+
+  async function handleCreateVisit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!clinicId || !patientName.trim() || !diagnosis.trim()) return
-    await clinicApiService.createClinicalRecord(session, clinicId, {
-      patientName,
-      toothNotation: toothNotation || "General Exam",
-      diagnosis,
-      treatmentPerformed,
-      clinicalNote,
+    if (!visitPatientId || !visitDentistId) return
+    await clinicApiService.createVisit({
+      patient: Number(visitPatientId),
+      dentist: Number(visitDentistId),
+      visit_date: visitDate,
+      chief_complaint: chiefComplaint.trim(),
+      diagnosis: diagnosis.trim(),
+      notes: visitNotes.trim(),
     })
-    setPatientName("")
-    setToothNotation("")
+    setChiefComplaint("")
     setDiagnosis("")
-    setTreatmentPerformed("")
-    setClinicalNote("")
-    setNoteDialogOpen(false)
-    await queryClient.invalidateQueries({
-      queryKey: ["clinic", clinicId, "clinical"],
-    })
+    setVisitNotes("")
+    setVisitDialogOpen(false)
+    await queryClient.invalidateQueries({ queryKey: ["clinic", clinicId, "visits"] })
   }
 
-  async function handleCreatePrescription(event: FormEvent<HTMLFormElement>) {
+  async function handleCreateToothRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!clinicId || !rxPatient.trim() || !medication.trim()) return
-    await clinicApiService.createPrescription(session, clinicId, {
-      patientName: rxPatient,
-      medication,
-      dosage,
-      duration,
+    if (!toothPatientId || !toothNumber.trim() || !condition.trim()) return
+    await clinicApiService.createToothRecord({
+      patient: Number(toothPatientId),
+      tooth_number: toothNumber.trim(),
+      surface: surface.trim(),
+      condition: condition.trim(),
+      notes: toothNotes.trim(),
     })
-    setRxPatient("")
-    setMedication("")
-    setDosage("")
-    setDuration("")
-    setRxDialogOpen(false)
+    setCondition("")
+    setToothNotes("")
+    setToothDialogOpen(false)
     await queryClient.invalidateQueries({
-      queryKey: ["clinic", clinicId, "prescriptions"],
+      queryKey: ["clinic", clinicId, "tooth-records"],
     })
   }
 
   return (
     <ProtectedRouteGuard requiredPermission="clinical:read" requireClinicSelection>
       <DashboardShell
-        title="Dental Charts, Clinical Notes & Prescriptions"
-        subtitle={`Protected clinical records for ${activeClinic?.name ?? "Clinic"}`}
+        title="Dental Records & Clinical Visits"
+        subtitle={`Visits and tooth chart records (/v1/records/) for ${activeClinic?.name ?? "Clinic"}`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {canClinicalWrite ? (
+          canWrite ? (
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setNoteDialogOpen(true)}
+                onClick={() => {
+                  if (!visitPatientId && patients[0]) setVisitPatientId(String(patients[0].id))
+                  if (!visitDentistId && session?.userId) setVisitDentistId(session.userId)
+                  setVisitDialogOpen(true)
+                }}
                 className="h-9 border-[#087E8B] bg-white px-3.5 text-xs font-medium text-[#087E8B] hover:bg-[#DFF5F5]"
               >
                 <FilePlus2 className="size-4" />
-                <span>Add Chart Note</span>
+                <span>Log Visit</span>
               </Button>
-            ) : null}
-            {canRxWrite ? (
               <Button
                 type="button"
-                onClick={() => setRxDialogOpen(true)}
+                onClick={() => {
+                  if (!toothPatientId && patients[0]) setToothPatientId(String(patients[0].id))
+                  setToothDialogOpen(true)
+                }}
                 className="h-9 bg-[#087E8B] px-3.5 text-xs font-medium text-white hover:bg-[#087E8B]/90"
               >
-                <Pill className="size-4" />
-                <span>Issue Prescription</span>
+                <Layers className="size-4" />
+                <span>Add Tooth Record</span>
               </Button>
-            ) : null}
-          </div>
+            </div>
+          ) : null
         }
       >
         <div className="space-y-6">
           <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
             <CardHeader className="px-6 pb-3">
               <CardTitle className="text-base font-semibold text-[#16324F]">
-                Dental Charts &amp; Treatment Notes ({records.length})
+                Clinical Visits ({visits.length})
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 px-6">
-              {records.map((rec) => (
-                <div
-                  key={rec.id}
-                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
+              {visits.length === 0 ? (
+                <p className="text-sm text-[#64748B]">No clinical visits logged yet.</p>
+              ) : (
+                visits.map((v) => (
+                  <div
+                    key={v.id}
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-[#16324F]">
-                        {rec.patientName}
+                        {patientMap.get(v.patient) ?? `Patient #${v.patient}`}
                       </span>
-                      <Badge>{rec.toothNotation}</Badge>
+                      <span className="text-xs text-[#64748B]">
+                        {v.visit_date} · Dentist #{v.dentist}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-[#64748B]">
-                      <span>{rec.dentistName}</span>
-                      <span>·</span>
-                      <span>{rec.recordedAt}</span>
-                    </div>
+                    {v.chief_complaint ? (
+                      <p className="mt-1.5 text-xs text-[#16324F]">
+                        Complaint: {v.chief_complaint}
+                      </p>
+                    ) : null}
+                    {v.diagnosis ? (
+                      <p className="mt-1 text-xs font-medium text-[#087E8B]">
+                        Diagnosis: {v.diagnosis}
+                      </p>
+                    ) : null}
+                    {v.notes ? (
+                      <p className="mt-1 text-xs text-[#64748B]">{v.notes}</p>
+                    ) : null}
                   </div>
-                  <p className="mt-2 text-xs font-medium text-[#16324F]">
-                    Diagnosis: {rec.diagnosis}
-                  </p>
-                  <p className="mt-1 text-xs text-[#64748B]">
-                    Treatment: {rec.treatmentPerformed}
-                  </p>
-                  <p className="mt-1 text-xs text-[#64748B]">
-                    Notes: {rec.clinicalNote}
-                  </p>
-                </div>
-              ))}
+                ))
+              )}
             </CardContent>
           </Card>
 
-          {canRxRead ? (
-            <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
-              <CardHeader className="px-6 pb-3">
-                <CardTitle className="text-base font-semibold text-[#16324F]">
-                  Prescriptions ({prescriptions.length})
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="overflow-x-auto px-6">
-                <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
-                      <th className="py-2.5 pr-4">Patient</th>
-                      <th className="py-2.5 pr-4">Medication</th>
-                      <th className="py-2.5 pr-4">Dosage</th>
-                      <th className="py-2.5 pr-4">Duration</th>
-                      <th className="py-2.5 text-right">Prescribed By</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2E8F0]">
-                    {prescriptions.map((rx) => (
-                      <tr key={rx.id}>
-                        <td className="py-3 pr-4 font-semibold text-[#16324F]">
-                          {rx.patientName}
-                        </td>
-                        <td className="py-3 pr-4 font-medium text-[#087E8B]">
-                          {rx.medication}
-                        </td>
-                        <td className="py-3 pr-4 text-xs text-[#64748B]">
-                          {rx.dosage}
-                        </td>
-                        <td className="py-3 pr-4 text-xs text-[#16324F]">
-                          {rx.duration}
-                        </td>
-                        <td className="py-3 text-right text-xs text-[#64748B]">
-                          {rx.prescribedBy} ({rx.issuedDate})
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </CardContent>
-            </Card>
-          ) : null}
+          <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
+            <CardHeader className="px-6 pb-3">
+              <CardTitle className="text-base font-semibold text-[#16324F]">
+                Tooth Chart Records ({toothRecords.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 px-6">
+              {toothRecords.length === 0 ? (
+                <p className="text-sm text-[#64748B]">No tooth records yet.</p>
+              ) : (
+                toothRecords.map((tr) => (
+                  <div
+                    key={tr.id}
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-[#16324F]">
+                          {patientMap.get(tr.patient) ?? `Patient #${tr.patient}`}
+                        </span>
+                        <Badge>Tooth #{tr.tooth_number}</Badge>
+                        {tr.surface ? (
+                          <Badge variant="outline">{tr.surface}</Badge>
+                        ) : null}
+                      </div>
+                      <span className="text-xs font-medium text-[#087E8B]">
+                        {tr.condition}
+                      </span>
+                    </div>
+                    {tr.notes ? (
+                      <p className="mt-2 text-xs text-[#64748B]">{tr.notes}</p>
+                    ) : null}
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
         </div>
 
-        <Dialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen}>
-          <DialogContent className="sm:max-w-md bg-white border border-[#E2E8F0] p-6">
+        {/* Log Visit Dialog */}
+        <Dialog open={visitDialogOpen} onOpenChange={setVisitDialogOpen}>
+          <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Add Dental Chart Entry
+                Record Clinical Visit
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Recorded under {activeClinic?.name}.
+                Saves directly via `POST /v1/records/visits/`.
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleCreateRecord} className="mt-2 space-y-3">
+            <form onSubmit={handleCreateVisit} className="mt-2 space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="rec-pat">Patient Name *</Label>
-                <Input
-                  id="rec-pat"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
+                <Label htmlFor="vis-pat">Patient *</Label>
+                <select
+                  id="vis-pat"
+                  value={visitPatientId}
+                  onChange={(e) => setVisitPatientId(e.target.value)}
                   required
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
+                >
+                  <option value="">Select patient...</option>
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.first_name} {p.last_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="vis-den">Dentist User ID *</Label>
+                  <Input
+                    id="vis-den"
+                    type="number"
+                    value={visitDentistId}
+                    onChange={(e) => setVisitDentistId(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="vis-date">Visit Date *</Label>
+                  <Input
+                    id="vis-date"
+                    type="date"
+                    value={visitDate}
+                    onChange={(e) => setVisitDate(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="vis-cc">Chief Complaint</Label>
+                <Input
+                  id="vis-cc"
+                  value={chiefComplaint}
+                  onChange={(e) => setChiefComplaint(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="rec-tooth">Tooth / Area</Label>
+                <Label htmlFor="vis-dx">Diagnosis</Label>
                 <Input
-                  id="rec-tooth"
-                  placeholder="#14 (Upper Left First Molar)"
-                  value={toothNotation}
-                  onChange={(e) => setToothNotation(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="rec-diag">Diagnosis *</Label>
-                <Input
-                  id="rec-diag"
+                  id="vis-dx"
                   value={diagnosis}
                   onChange={(e) => setDiagnosis(e.target.value)}
-                  required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="rec-tx">Treatment Performed</Label>
-                <Input
-                  id="rec-tx"
-                  value={treatmentPerformed}
-                  onChange={(e) => setTreatmentPerformed(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="rec-note">Clinical Notes</Label>
+                <Label htmlFor="vis-notes">Clinical Notes</Label>
                 <Textarea
-                  id="rec-note"
+                  id="vis-notes"
                   rows={3}
-                  value={clinicalNote}
-                  onChange={(e) => setClinicalNote(e.target.value)}
+                  value={visitNotes}
+                  onChange={(e) => setVisitNotes(e.target.value)}
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setNoteDialogOpen(false)}
+                  onClick={() => setVisitDialogOpen(false)}
                 >
                   Cancel
                 </Button>
@@ -281,66 +309,87 @@ export default function ClinicClinicalRecordsPage() {
                   type="submit"
                   className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
                 >
-                  Save Entry
+                  Save Visit
                 </Button>
               </div>
             </form>
           </DialogContent>
         </Dialog>
 
-        <Dialog open={rxDialogOpen} onOpenChange={setRxDialogOpen}>
-          <DialogContent className="sm:max-w-md bg-white border border-[#E2E8F0] p-6">
+        {/* Add Tooth Record Dialog */}
+        <Dialog open={toothDialogOpen} onOpenChange={setToothDialogOpen}>
+          <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Issue Prescription
+                Add Tooth Record
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Restricted to Dentist and Clinic Admin roles.
+                Saves directly via `POST /v1/records/tooth-records/`.
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleCreatePrescription} className="mt-2 space-y-3">
+            <form onSubmit={handleCreateToothRecord} className="mt-2 space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="rx-pat">Patient Name *</Label>
+                <Label htmlFor="tr-pat">Patient *</Label>
+                <select
+                  id="tr-pat"
+                  value={toothPatientId}
+                  onChange={(e) => setToothPatientId(e.target.value)}
+                  required
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
+                >
+                  <option value="">Select patient...</option>
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.first_name} {p.last_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="tr-num">Tooth # *</Label>
+                  <Input
+                    id="tr-num"
+                    value={toothNumber}
+                    onChange={(e) => setToothNumber(e.target.value)}
+                    placeholder="19"
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="tr-surf">Surface</Label>
+                  <Input
+                    id="tr-surf"
+                    value={surface}
+                    onChange={(e) => setSurface(e.target.value)}
+                    placeholder="Occlusal"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="tr-cond">Condition *</Label>
                 <Input
-                  id="rx-pat"
-                  value={rxPatient}
-                  onChange={(e) => setRxPatient(e.target.value)}
+                  id="tr-cond"
+                  value={condition}
+                  onChange={(e) => setCondition(e.target.value)}
+                  placeholder="Caries / Crown intact"
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="rx-med">Medication *</Label>
-                <Input
-                  id="rx-med"
-                  placeholder="Amoxicillin 500mg"
-                  value={medication}
-                  onChange={(e) => setMedication(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="rx-dose">Dosage Instructions</Label>
-                <Input
-                  id="rx-dose"
-                  placeholder="1 capsule every 8 hours"
-                  value={dosage}
-                  onChange={(e) => setDosage(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="rx-dur">Duration</Label>
-                <Input
-                  id="rx-dur"
-                  placeholder="7 days"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
+                <Label htmlFor="tr-notes">Notes</Label>
+                <Textarea
+                  id="tr-notes"
+                  rows={2}
+                  value={toothNotes}
+                  onChange={(e) => setToothNotes(e.target.value)}
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setRxDialogOpen(false)}
+                  onClick={() => setToothDialogOpen(false)}
                 >
                   Cancel
                 </Button>
@@ -348,7 +397,7 @@ export default function ClinicClinicalRecordsPage() {
                   type="submit"
                   className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
                 >
-                  Issue Rx
+                  Save Record
                 </Button>
               </div>
             </form>

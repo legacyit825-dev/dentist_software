@@ -4,8 +4,6 @@ import { useState } from "react"
 import {
   Calendar,
   CheckCircle2,
-  ClipboardList,
-  Receipt,
   Stethoscope,
   UserCog,
 } from "lucide-react"
@@ -25,10 +23,6 @@ function renderRoleIcon(id: TeamRoleTabId, active: boolean) {
       return <Stethoscope className={cls} />
     case "receptionist":
       return <Calendar className={cls} />
-    case "dental-assistant":
-      return <ClipboardList className={cls} />
-    case "accountant":
-      return <Receipt className={cls} />
   }
 }
 

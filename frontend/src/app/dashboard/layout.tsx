@@ -3,15 +3,11 @@
 import type { ReactNode } from "react"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
-import { CLINIC_STAFF_ROLES } from "@/config/roles"
+import { SUPPORTED_ROLES } from "@/config/roles"
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
-    <ProtectedRouteGuard
-      allowedRoles={CLINIC_STAFF_ROLES}
-      requireClinicSelection
-      loginPath="/clinic-login"
-    >
+    <ProtectedRouteGuard allowedRoles={SUPPORTED_ROLES} requireClinicSelection>
       {children}
     </ProtectedRouteGuard>
   )

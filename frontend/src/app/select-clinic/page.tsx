@@ -8,7 +8,7 @@ import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { CLINIC_STAFF_ROLES, ROLE_METADATA } from "@/config/roles"
+import { ROLE_METADATA, SUPPORTED_ROLES } from "@/config/roles"
 import { useAuth } from "@/providers/AuthProvider"
 
 export default function SelectClinicPage() {
@@ -21,10 +21,7 @@ export default function SelectClinicPage() {
   }
 
   return (
-    <ProtectedRouteGuard
-      allowedRoles={CLINIC_STAFF_ROLES}
-      loginPath="/clinic-login"
-    >
+    <ProtectedRouteGuard allowedRoles={SUPPORTED_ROLES}>
       <AuthShell maxWidthClass="max-w-4xl">
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -48,7 +45,7 @@ export default function SelectClinicPage() {
               variant="outline"
               onClick={async () => {
                 await logout()
-                router.push("/clinic-login")
+                router.push("/login")
               }}
               className="border-[#E2E8F0] bg-white text-sm text-[#16324F]"
             >
@@ -85,8 +82,8 @@ export default function SelectClinicPage() {
                             <span>Active</span>
                           </Badge>
                         ) : null}
-                        <Badge variant="outline" className="capitalize">
-                          {clinic.planId}
+                        <Badge variant="outline">
+                          {clinic.slug}
                         </Badge>
                       </div>
                     </div>
@@ -97,7 +94,7 @@ export default function SelectClinicPage() {
                       </h2>
                       <p className="mt-1 flex items-center gap-1.5 text-xs text-[#64748B]">
                         <MapPin className="size-3.5 text-[#087E8B]" />
-                        <span>{clinic.city}</span>
+                        <span>{clinic.city || "Attached Django Clinic"}</span>
                       </p>
                     </div>
 

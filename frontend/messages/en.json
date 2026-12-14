@@ -30,6 +30,11 @@
     "about": "About",
     "login": "Login",
     "getStarted": "Get Started",
+    "openDashboard": "Dashboard",
+    "signedInAs": "Signed in as",
+    "clinicWorkspace": "Clinic Workspace",
+    "profileMenuAria": "Open user profile menu",
+    "signOut": "Sign Out",
     "openMenu": "Open navigation menu",
     "closeMenu": "Close navigation menu"
   },
@@ -128,8 +133,8 @@
         "row1Value": "Procedure line items, due date, and assigned patient",
         "row2Label": "Payment Status",
         "row2Value": "Paid, Pending, or Overdue tracking with balance calculation",
-        "row3Label": "Accounting View",
-        "row3Value": "Dedicated Accountant workspace without exposing clinical notes"
+        "row3Label": "Role Scope",
+        "row3Value": "Clinic Admin access and permission-gated Receptionist payment recording"
       },
       "staff-management": {
         "title": "Staff Management",
@@ -138,7 +143,7 @@
         "row1Label": "Invitation Flow",
         "row1Value": "Clinic Admin invites staff with pre-assigned workspace roles",
         "row2Label": "Role Assignment",
-        "row2Value": "Dentist, Receptionist, Dental Assistant, Accountant, Clinic Admin",
+        "row2Value": "Clinic Admin, Dentist, and Receptionist",
         "row3Label": "Account Lifecycle",
         "row3Value": "Activate or deactivate staff access within your clinic workspace"
       },
@@ -201,7 +206,7 @@
         "title": "Clinic Administrators",
         "description": "Manage clinic settings, staff, services and operations.",
         "highlights": [
-          "Invite dentists, receptionists, assistants, and accountants",
+          "Invite dentists and receptionists to your clinic workspace",
           "Assign clinic roles and activate or deactivate staff accounts",
           "Monitor appointments, patients, billing, and clinic configuration"
         ],
@@ -240,36 +245,6 @@
         "previewStat1Value": "Check-In & Room Status",
         "previewStat2Label": "Scheduling",
         "previewStat2Value": "Book & Reschedule Visits"
-      },
-      "dental-assistant": {
-        "roleBadge": "DENTAL_ASSISTANT",
-        "title": "Dental Assistants",
-        "description": "Support clinical workflows and patient preparation.",
-        "highlights": [
-          "View upcoming chair schedule and room assignments",
-          "Track chairside preparation status before dentist arrival",
-          "Assist with clinical chart updates during procedures"
-        ],
-        "previewTitle": "Chairside Readiness Queue",
-        "previewStat1Label": "Room Prep",
-        "previewStat1Value": "Pending -> Ready -> Done",
-        "previewStat2Label": "Chair Support",
-        "previewStat2Value": "Chart Entry Updates"
-      },
-      "accountant": {
-        "roleBadge": "ACCOUNTANT",
-        "title": "Accountants",
-        "description": "Manage invoices, payments and financial reporting.",
-        "highlights": [
-          "Track billed totals, collected payments, and overdue balances",
-          "Record invoice settlements cleanly in the clinic ledger",
-          "Focus strictly on financial views without clinical chart clutter"
-        ],
-        "previewTitle": "Financial Ledger & Invoices",
-        "previewStat1Label": "Billing Ledger",
-        "previewStat1Value": "Paid, Pending & Overdue",
-        "previewStat2Label": "Reconciliation",
-        "previewStat2Value": "Record Patient Payments"
       }
     }
   },
@@ -423,7 +398,7 @@
       },
       "role-permissions": {
         "question": "Can different staff members have different permissions?",
-        "answer": "Yes. The platform enforces centralized role-based access across Clinic Admin, Dentist, Receptionist, Dental Assistant, and Accountant roles so each team member sees only the tools relevant to their job."
+        "answer": "Yes. The platform enforces centralized role-based access across Clinic Admin, Dentist, and Receptionist roles so each team member sees only the tools relevant to their job."
       }
     }
   },

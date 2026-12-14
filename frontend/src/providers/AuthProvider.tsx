@@ -4,201 +4,134 @@ import {
   createContext,
   useCallback,
   useContext,
-  useSyncExternalStore,
+  useEffect,
   type ReactNode,
 } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { authService, type LoginResult } from "@/services/authService"
-import { readMockState, resetMockSaasData } from "@/services/mockStore"
-import type {
-  AuthSession,
-  ClinicRegistrationPayload,
-  ClinicRegistrationResult,
-  ClinicWorkspace,
-  LoginPortalScope,
-} from "@/types/saas"
+import { subscribeUnauthorized } from "@/lib/apiClient"
+import {
+  authService,
+  type UpdateProfilePayload,
+} from "@/services/authService"
+import type { AuthSession, ClinicWorkspace } from "@/types/saas"
+
+export const AUTH_ME_QUERY_KEY = ["auth", "me"] as const
 
 interface AuthContextValue {
   session: AuthSession | null
   isHydrated: boolean
+  isLoading: boolean
+  authError: string | null
   activeClinic: ClinicWorkspace | null
   userClinics: ClinicWorkspace[]
-  login: (email: string, password: string) => Promise<LoginResult>
-  loginWithPortalScope: (
+  loginWithCredentials: (
     email: string,
-    password: string,
-    portalScope: LoginPortalScope,
-    rememberMe?: boolean
-  ) => Promise<LoginResult>
-  logout: () => Promise<void>
-  selectClinic: (clinicId: string) => Promise<AuthSession>
-  registerClinic: (
-    payload: ClinicRegistrationPayload
-  ) => Promise<ClinicRegistrationResult>
-  activateInvitation: (input: {
-    token: string
-    fullName: string
     password: string
-    phone: string
-  }) => Promise<AuthSession>
-  refreshAuth: () => void
-  resetDemoWorkspace: () => void
+  ) => Promise<AuthSession>
+  updateProfile: (payload: UpdateProfilePayload) => Promise<AuthSession>
+  logout: () => Promise<void>
+  selectClinic: (clinicId: string) => Promise<void>
+  refreshSession: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-const listeners = new Set<() => void>()
-let cachedSnapshotKey = ""
-let cachedSession: AuthSession | null = null
-
-function notifyAuthChange() {
-  cachedSnapshotKey = ""
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  if (typeof window !== "undefined") {
-    const onStorage = () => notifyAuthChange()
-    window.addEventListener("storage", onStorage)
-    return () => {
-      listeners.delete(listener)
-      window.removeEventListener("storage", onStorage)
-    }
-  }
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-function getClientSnapshot(): AuthSession | null {
-  const session = authService.getSessionSync()
-  const key = session ? JSON.stringify(session) : "null"
-  if (key !== cachedSnapshotKey) {
-    cachedSnapshotKey = key
-    cachedSession = session
-  }
-  return cachedSession
-}
-
-function getServerSnapshot(): AuthSession | null {
-  return null
-}
-
-function subscribeHydration() {
-  return () => {}
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const session = useSyncExternalStore(
-    subscribe,
-    getClientSnapshot,
-    getServerSnapshot
-  )
-  const isHydrated = useSyncExternalStore(
-    subscribeHydration,
-    () => true,
-    () => false
-  )
+  const queryClient = useQueryClient()
 
-  const refreshAuth = useCallback(() => {
-    notifyAuthChange()
-  }, [])
+  const meQuery = useQuery({
+    queryKey: AUTH_ME_QUERY_KEY,
+    queryFn: () => authService.getCurrentUser(),
+    retry: false,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
+  })
 
-  const login = useCallback(async (email: string, password: string) => {
-    const result = await authService.loginWithCredentials(email, password)
-    notifyAuthChange()
-    return result
-  }, [])
+  useEffect(() => {
+    return subscribeUnauthorized(() => {
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null)
+      void queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY })
+    })
+  }, [queryClient])
 
-  const loginWithPortalScope = useCallback(
-    async (
-      email: string,
-      password: string,
-      portalScope: LoginPortalScope,
-      rememberMe = true
-    ) => {
-      const result = await authService.loginWithPortalScope(
-        email,
-        password,
-        portalScope,
-        rememberMe
-      )
-      notifyAuthChange()
-      return result
+  const loginMutation = useMutation({
+    mutationFn: ({ email, password }: { email: string; password: string }) =>
+      authService.loginWithCredentials(email, password),
+    onSuccess: (nextSession) => {
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, nextSession)
+      void queryClient.invalidateQueries({ queryKey: ["clinic"] })
     },
-    []
+  })
+
+  const profileMutation = useMutation({
+    mutationFn: (payload: UpdateProfilePayload) =>
+      authService.updateCurrentUser(payload),
+    onSuccess: (nextSession) => {
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, nextSession)
+    },
+  })
+
+  const logoutMutation = useMutation({
+    mutationFn: () => authService.logout(),
+    onSettled: () => {
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null)
+      queryClient.removeQueries({
+        predicate: (q) => q.queryKey[0] !== "auth",
+      })
+    },
+  })
+
+  const loginWithCredentials = useCallback(
+    async (email: string, password: string) => {
+      return loginMutation.mutateAsync({ email, password })
+    },
+    [loginMutation]
+  )
+
+  const updateProfile = useCallback(
+    async (payload: UpdateProfilePayload) => {
+      return profileMutation.mutateAsync(payload)
+    },
+    [profileMutation]
   )
 
   const logout = useCallback(async () => {
-    await authService.logout()
-    notifyAuthChange()
-  }, [])
+    await logoutMutation.mutateAsync()
+  }, [logoutMutation])
 
   const selectClinic = useCallback(async (clinicId: string) => {
-    const updated = await authService.selectClinic(clinicId)
-    notifyAuthChange()
-    return updated
-  }, [])
+    const current = queryClient.getQueryData<AuthSession | null>(AUTH_ME_QUERY_KEY)
+    if (!current || current.activeClinicId !== clinicId) {
+      throw new Error(
+        "Multi-clinic switching is not yet supported by Django: each user currently belongs to a single clinic (`user.clinic`)."
+      )
+    }
+  }, [queryClient])
 
-  const registerClinic = useCallback(
-    async (payload: ClinicRegistrationPayload) => {
-      const result = await authService.registerClinic(payload)
-      notifyAuthChange()
-      return result
-    },
-    []
-  )
+  const refreshSession = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY })
+  }, [queryClient])
 
-  const activateInvitation = useCallback(
-    async (input: {
-      token: string
-      fullName: string
-      password: string
-      phone: string
-    }) => {
-      const nextSession = await authService.activateStaffInvitation(input)
-      notifyAuthChange()
-      return nextSession
-    },
-    []
-  )
-
-  const resetDemoWorkspace = useCallback(() => {
-    resetMockSaasData()
-    notifyAuthChange()
-  }, [])
-
-  let userClinics: ClinicWorkspace[] = []
-  let activeClinic: ClinicWorkspace | null = null
-
-  if (isHydrated && session) {
-    const state = readMockState()
-    const allowedIds = new Set(
-      session.memberships.filter((m) => m.isActive).map((m) => m.clinicId)
-    )
-    userClinics = state.clinics.filter((c) => allowedIds.has(c.id))
-    activeClinic =
-      userClinics.find((c) => c.id === session.activeClinicId) ?? null
-  }
+  const session = meQuery.data ?? null
+  const activeClinic = session?.clinic ?? null
+  const userClinics = activeClinic ? [activeClinic] : []
 
   return (
     <AuthContext.Provider
       value={{
         session,
-        isHydrated,
+        isHydrated: !meQuery.isPending,
+        isLoading: meQuery.isPending || meQuery.isFetching,
+        authError:
+          meQuery.error instanceof Error ? meQuery.error.message : null,
         activeClinic,
         userClinics,
-        login,
-        loginWithPortalScope,
+        loginWithCredentials,
+        updateProfile,
         logout,
         selectClinic,
-        registerClinic,
-        activateInvitation,
-        refreshAuth,
-        resetDemoWorkspace,
+        refreshSession,
       }}
     >
       {children}
@@ -207,9 +140,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) {
+  const ctx = useContext(AuthContext)
+  if (!ctx) {
     throw new Error("useAuth must be used within an AuthProvider")
   }
-  return context
+  return ctx
 }
