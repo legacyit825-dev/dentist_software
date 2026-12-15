@@ -1,22 +1,17 @@
 """Authentication and user serializers."""
 
-from datetime import timedelta
-
-from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
-from django.db import transaction
-from django.utils import timezone
 from django.utils.http import urlsafe_base64_decode
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from apps.clinics.models import Clinic
-from apps.subscriptions.models import Plan, Subscription
-from apps.users.models import Role, User
+from apps.users.models import User
+from apps.users.services.google_oauth import verify_google_id_token
+from apps.users.services.onboarding import create_clinic_owner
 
 
 class ClinicLiteSerializer(serializers.Serializer):
@@ -131,50 +126,69 @@ class SignupSerializer(serializers.Serializer):
             )
         return value
 
+    def create(self, validated_data):
+        return create_clinic_owner(
+            email=validated_data["email"],
+            name=validated_data["name"],
+            clinic_name=validated_data["clinic_name"],
+            clinic_phone=validated_data.get("clinic_phone", ""),
+            clinic_address=validated_data.get("clinic_address", ""),
+            password=validated_data["password"],
+        )
+
+
+class GoogleSignupSerializer(serializers.Serializer):
+    id_token = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+    )
+    name = serializers.CharField(
+        max_length=150,
+        required=False,
+        allow_blank=True,
+    )
+    clinic_name = serializers.CharField(max_length=200)
+    clinic_phone = serializers.CharField(
+        max_length=30,
+        required=False,
+        allow_blank=True,
+    )
+    clinic_address = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+    )
+
     def validate(self, attrs):
-        plan = Plan.objects.filter(slug="basic", is_active=True).first()
-        if plan is None:
+        identity = verify_google_id_token(attrs["id_token"])
+        if User.all_objects.filter(
+            email__iexact=identity["email"]
+        ).exists():
             raise serializers.ValidationError(
-                "The basic trial plan is not available."
+                "An account with this email already exists. "
+                "Sign in with Google instead."
             )
-        try:
-            role = Role.objects.get(slug="clinic-admin")
-        except Role.DoesNotExist:
-            raise serializers.ValidationError(
-                "The clinic admin role is not configured."
-            )
-        attrs["plan"] = plan
-        attrs["role"] = role
+        attrs["identity"] = identity
+        attrs["email"] = identity["email"]
+        attrs["name"] = (
+            attrs.get("name")
+            or identity.get("name")
+            or identity["email"]
+        )
         return attrs
 
     def create(self, validated_data):
-        with transaction.atomic():
-            clinic = Clinic.objects.create(
-                name=validated_data["clinic_name"],
-                phone=validated_data.get("clinic_phone", ""),
-                address=validated_data.get("clinic_address", ""),
-                email=validated_data["email"],
-            )
-            user = User.objects.create_user(
-                validated_data["email"],
-                validated_data["password"],
-                name=validated_data["name"],
-                clinic=clinic,
-                role=validated_data["role"],
-            )
-            today = timezone.localdate()
-            subscription = Subscription.objects.create(
-                clinic=clinic,
-                plan=validated_data["plan"],
-                billing_cycle=Subscription.BillingCycle.MONTHLY,
-                price_paid=0,
-                starts_on=today,
-                ends_on=today + timedelta(
-                    days=settings.FREE_TRIAL_DAYS
-                ),
-                status=Subscription.Status.TRIALING,
-            )
-        return user, clinic, subscription
+        identity = validated_data.pop("identity")
+        validated_data.pop("id_token")
+        validated_data.pop("email")
+        return create_clinic_owner(
+            email=identity["email"],
+            name=validated_data.pop("name"),
+            clinic_name=validated_data.pop("clinic_name"),
+            clinic_phone=validated_data.pop("clinic_phone", ""),
+            clinic_address=validated_data.pop("clinic_address", ""),
+            google_sub=identity["sub"],
+        )
 
 
 class GoogleLoginSerializer(serializers.Serializer):

@@ -651,6 +651,64 @@ class GoogleOAuthTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("not configured", response.data["detail"])
 
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_google_signup_creates_clinic_and_trial(self, verify):
+        identity = {
+            "sub": "new-owner-sub",
+            "email": "newowner@gmail.test",
+            "email_verified": True,
+            "aud": "test-client",
+            "iss": "https://accounts.google.com",
+            "name": "New Owner",
+        }
+        verify.return_value = identity
+        response = self.client.post(
+            "/v1/users/auth/google/signup/",
+            {
+                "id_token": "fake-token",
+                "clinic_name": "Google Signup Clinic",
+                "clinic_phone": "555-0123",
+            },
+            format="json",
+            REMOTE_ADDR="10.50.0.2",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertIn("access", response.data)
+
+        user = User.objects.get(email="newowner@gmail.test")
+        self.assertEqual(user.name, "New Owner")
+        self.assertEqual(user.clinic.name, "Google Signup Clinic")
+        self.assertEqual(user.role.slug, "clinic-admin")
+        self.assertEqual(user.google_sub, "new-owner-sub")
+        self.assertFalse(user.has_usable_password())
+
+        subscription = Subscription.objects.get(clinic=user.clinic)
+        self.assertEqual(subscription.status, Subscription.Status.TRIALING)
+        self.assertEqual(subscription.plan.slug, "basic")
+        self.assertEqual(
+            subscription.ends_on,
+            timezone.localdate() + timedelta(days=7),
+        )
+
+    @patch(
+        "apps.users.services.google_oauth.id_token.verify_oauth2_token"
+    )
+    def test_google_signup_rejects_existing_email(self, verify):
+        verify.return_value = self.identity
+        response = self.client.post(
+            "/v1/users/auth/google/signup/",
+            {
+                "id_token": "fake-token",
+                "clinic_name": "Duplicate Clinic",
+            },
+            format="json",
+            REMOTE_ADDR="10.50.0.3",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Clinic.objects.filter(name="Duplicate Clinic").count(), 0)
+
 
 @override_settings(GOOGLE_OAUTH_CLIENT_IDS=["test-client"])
 class InvitationGoogleTests(TestCase):

@@ -25,6 +25,7 @@ from apps.users.models import User
 from apps.users.serializers.auth import (
     ChangePasswordSerializer,
     GoogleLoginSerializer,
+    GoogleSignupSerializer,
     JWTPairSerializer,
     LoginResponseSerializer,
     PasswordResetConfirmSerializer,
@@ -135,6 +136,28 @@ class SignupView(APIView):
     )
     def post(self, request):
         serializer = SignupSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user, clinic, subscription = serializer.save()
+        send_welcome_email(user, subscription.ends_on)
+        return Response(
+            issue_token_pair(user),
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class GoogleSignupView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "google-signup"
+    serializer_class = GoogleSignupSerializer
+
+    @extend_schema(
+        tags=["Auth"],
+        request=GoogleSignupSerializer,
+        responses={201: LoginResponseSerializer},
+    )
+    def post(self, request):
+        serializer = GoogleSignupSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user, clinic, subscription = serializer.save()
         send_welcome_email(user, subscription.ends_on)
