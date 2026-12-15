@@ -24,15 +24,16 @@ import {
   X,
 } from "lucide-react"
 import { cn } from "cn"
+import { useTranslations } from "next-intl"
 
 import { Reveal } from "@/components/animations/Reveal"
-import { ClinicLogo } from "@/components/shared/ClinicLogo"
+import { SaasLogo } from "@/components/marketing/SaasLogo"
+import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { MOTION_CONFIG, scaledDuration } from "@/config/motion"
 import {
   getNavItemsForRole,
-  ROLE_METADATA,
   type DashboardNavItem,
 } from "@/config/roles"
 import { gsap, useGSAP } from "@/lib/gsap"
@@ -83,6 +84,8 @@ export function DashboardShell({
   subtitle,
   actions,
 }: DashboardShellProps) {
+  const t = useTranslations("DashboardShell")
+  const tAuth = useTranslations("AuthCommon")
   const pathname = usePathname()
   const router = useRouter()
   const { session, activeClinic, userClinics, selectClinic, logout } = useAuth()
@@ -114,8 +117,42 @@ export function DashboardShell({
 
   if (!session || !session.activeRole) return null
 
-  const roleMeta = ROLE_METADATA[session.activeRole]
-  const navItems = getNavItemsForRole(session.activeRole, activeClinic)
+  const activeRole = session.activeRole
+  const roleLabel = t(`roles.${activeRole}`)
+  const navItems = getNavItemsForRole(activeRole, activeClinic)
+
+  const getNavLabel = (id: DashboardNavItem["id"]) => {
+    switch (id) {
+      case "overview":
+        return t("nav.overview")
+      case "patients":
+        return activeRole === "DENTIST" ? t("nav.myPatients") : t("nav.patients")
+      case "appointments":
+        return t("nav.appointments")
+      case "staff":
+        return t("nav.staff")
+      case "treatments":
+        return t("nav.treatments")
+      case "clinical":
+        return t("nav.clinical")
+      case "treatment-plans":
+        return t("nav.treatmentPlans")
+      case "prescriptions":
+        return t("nav.prescriptions")
+      case "check-ins":
+        return t("nav.checkIns")
+      case "billing":
+        return activeRole === "RECEPTIONIST"
+          ? t("nav.billingPayments")
+          : t("nav.billing")
+      case "reports":
+        return t("nav.reports")
+      case "settings":
+        return t("nav.settings")
+      case "subscription":
+        return t("nav.subscription")
+    }
+  }
 
   async function handleClinicSwitch(clinicId: string) {
     await selectClinic(clinicId)
@@ -131,23 +168,23 @@ export function DashboardShell({
     <div className="flex h-full flex-col justify-between bg-white">
       <div className="space-y-6 p-4">
         <div className="flex items-center justify-between px-1">
-          <Link href="/" aria-label="Public Homepage">
-            <ClinicLogo />
+          <Link href="/" aria-label={tAuth("dentoraHome")}>
+            <SaasLogo />
           </Link>
         </div>
 
         {/* Active Clinic Workspace Switcher */}
         <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
           <p className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
-            Active Clinic Workspace
+            {t("activeClinicWorkspace")}
           </p>
           <p className="mt-0.5 truncate text-sm font-semibold text-[#16324F]">
-            {activeClinic?.name ?? "Select Clinic"}
+            {activeClinic?.name ?? t("selectClinic")}
           </p>
           {userClinics.length > 1 ? (
             <div className="mt-2.5">
               <label htmlFor="clinic-switcher" className="sr-only">
-                Switch active clinic workspace
+                {t("switchClinicAria")}
               </label>
               <select
                 id="clinic-switcher"
@@ -166,7 +203,7 @@ export function DashboardShell({
         </div>
 
         {/* Role-Filtered Navigation Links */}
-        <nav className="space-y-1" aria-label="Workspace Navigation">
+        <nav className="space-y-1" aria-label={t("workspaceNavAria")}>
           {navItems.map((item) => {
             const isActive = pathname === item.href
             return (
@@ -182,7 +219,7 @@ export function DashboardShell({
                 )}
               >
                 {renderNavIcon(item.icon, isActive)}
-                <span>{item.label}</span>
+                <span>{getNavLabel(item.id)}</span>
               </Link>
             )
           })}
@@ -196,7 +233,11 @@ export function DashboardShell({
             {session.fullName}
           </span>
           <p className="mt-0.5 truncate text-[#64748B]">{session.email}</p>
-          <Badge className="mt-2">{roleMeta.label}</Badge>
+          <Badge className="mt-2">{roleLabel}</Badge>
+        </div>
+
+        <div className="flex items-center justify-center">
+          <LanguageSwitcher className="w-full justify-center" />
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -206,7 +247,7 @@ export function DashboardShell({
               className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-medium text-[#16324F] hover:bg-[#F8FAFC]"
             >
               <Building2 className="size-3.5 text-[#087E8B]" />
-              <span>All My Clinics</span>
+              <span>{t("allMyClinics")}</span>
             </Link>
           ) : null}
           <Link
@@ -215,14 +256,14 @@ export function DashboardShell({
             className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-medium text-[#16324F] hover:bg-[#F8FAFC]"
           >
             <Settings className="size-3.5 text-[#087E8B]" />
-            <span>Account &amp; Password</span>
+            <span>{t("accountAndPassword")}</span>
           </Link>
           <Link
             href="/"
             className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-medium text-[#16324F] hover:bg-[#F8FAFC]"
           >
             <ExternalLink className="size-3.5 text-[#087E8B]" />
-            <span>Public Website</span>
+            <span>{t("publicWebsite")}</span>
           </Link>
           <Button
             type="button"
@@ -231,7 +272,7 @@ export function DashboardShell({
             className="h-9 w-full border-[#E2E8F0] bg-white text-xs font-medium text-[#16324F] hover:bg-[#DFF5F5]/60"
           >
             <LogOut className="size-3.5 text-[#087E8B]" />
-            <span>Sign Out</span>
+            <span>{t("signOut")}</span>
           </Button>
         </div>
       </div>
@@ -247,17 +288,20 @@ export function DashboardShell({
 
       {/* Mobile Header */}
       <div className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#E2E8F0] bg-white px-4 lg:hidden">
-        <Link href="/">
-          <ClinicLogo />
+        <Link href="/" aria-label={tAuth("dentoraHome")}>
+          <SaasLogo />
         </Link>
-        <button
-          type="button"
-          onClick={() => setMobileNavOpen((prev) => !prev)}
-          aria-label="Toggle workspace menu"
-          className="inline-flex size-9 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#16324F] transition-colors hover:bg-[#F8FAFC]"
-        >
-          {mobileNavOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+            aria-label={t("toggleMenu")}
+            className="inline-flex size-9 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#16324F] transition-colors hover:bg-[#F8FAFC]"
+          >
+            {mobileNavOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Drawer */}
@@ -280,7 +324,7 @@ export function DashboardShell({
                   {title}
                 </h1>
                 <Badge variant="outline">
-                  {session.backendRole?.name ?? session.activeRole}
+                  {roleLabel}
                 </Badge>
               </div>
               {subtitle ? (

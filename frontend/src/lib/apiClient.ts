@@ -85,7 +85,7 @@ function extractDrfError(error: AxiosError): {
       }
     }
     return {
-      message: "Unable to connect to the backend server. Please try again.",
+      message: "Unable to connect to the server. Please check your connection and try again.",
       fieldErrors: null,
     }
   }
@@ -186,7 +186,7 @@ async function refreshAccessToken(): Promise<string> {
     .then((response) => {
       const { access, refresh: rotatedRefresh } = response.data
       if (!access) {
-        throw new Error("Invalid refresh response from backend.")
+        throw new Error("Your session has expired. Please sign in again.")
       }
       setTokens(access, rotatedRefresh ?? refresh)
       return access
@@ -223,6 +223,9 @@ apiClient.interceptors.response.use(
 
     const isAuthEndpoint =
       url.includes("/users/auth/login") ||
+      url.includes("/users/auth/google") ||
+      url.includes("/users/auth/signup") ||
+      url.includes("/users/invitations/accept") ||
       url.includes("/users/auth/token/refresh") ||
       url.includes("/users/auth/logout") ||
       url.includes("/users/auth/password-reset")

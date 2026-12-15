@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
 import { KeyRound, Mail } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Reveal } from "@/components/animations/Reveal"
 import { SuccessCheckmark } from "@/components/animations/SuccessCheckmark"
@@ -15,6 +16,8 @@ import { Label } from "@/components/ui/label"
 import { useForgotPassword } from "@/hooks/auth"
 
 export default function ForgotPasswordPage() {
+  const t = useTranslations("ForgotPasswordPage")
+  const tAuth = useTranslations("AuthCommon")
   const forgotMutation = useForgotPassword()
   const [email, setEmail] = useState("")
   const [validationError, setValidationError] = useState("")
@@ -26,7 +29,7 @@ export default function ForgotPasswordPage() {
 
     const trimmedEmail = email.trim()
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setValidationError("Please enter a valid registered email address.")
+      setValidationError(t("errInvalidEmail"))
       return
     }
 
@@ -34,10 +37,7 @@ export default function ForgotPasswordPage() {
     setSuccessDetail("")
     try {
       const response = await forgotMutation.mutateAsync(trimmedEmail)
-      setSuccessDetail(
-        response.detail ||
-          "If that email is registered, a password reset link has been sent."
-      )
+      setSuccessDetail(response.detail || t("defaultSuccess"))
     } catch {
       // Handled via forgotMutation.error banner below.
     }
@@ -54,13 +54,13 @@ export default function ForgotPasswordPage() {
           <CardHeader className="px-6 pb-2">
             <div className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-md bg-[#DFF5F5] px-2.5 py-1 text-xs font-medium text-[#087E8B]">
               <KeyRound className="size-3.5" />
-              <span>Password Recovery</span>
+              <span>{t("badge")}</span>
             </div>
             <CardTitle className="text-xl font-semibold text-[#16324F]">
-              Forgot Your Password?
+              {t("title")}
             </CardTitle>
             <p className="text-sm leading-relaxed text-[#64748B]">
-              Enter your clinic account email address to receive a password reset link.
+              {t("description")}
             </p>
           </CardHeader>
 
@@ -80,7 +80,7 @@ export default function ForgotPasswordPage() {
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               <div className="space-y-1.5">
                 <Label htmlFor="fp-email" className="text-[#16324F]">
-                  Registered Work Email
+                  {t("emailLabel")}
                 </Label>
                 <Input
                   id="fp-email"
@@ -91,7 +91,7 @@ export default function ForgotPasswordPage() {
                     setEmail(e.target.value)
                     if (validationError) setValidationError("")
                   }}
-                  placeholder="user@clinic.com"
+                  placeholder={t("emailPlaceholder")}
                   className="h-10 border-[#E2E8F0] bg-white text-[#16324F]"
                   required
                 />
@@ -113,9 +113,7 @@ export default function ForgotPasswordPage() {
               >
                 <Mail className="size-4" />
                 <span>
-                  {forgotMutation.isPending
-                    ? "Sending Reset Link..."
-                    : "Send Reset Link"}
+                  {forgotMutation.isPending ? t("sending") : t("sendLink")}
                 </span>
               </Button>
 
@@ -124,7 +122,7 @@ export default function ForgotPasswordPage() {
                   href="/login"
                   className="text-xs font-medium text-[#64748B] hover:text-[#087E8B]"
                 >
-                  Back to Sign In
+                  {tAuth("backToSignIn")}
                 </Link>
               </div>
             </form>

@@ -2,13 +2,39 @@
 
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CheckCircle2, CreditCard, Plus, Receipt, Wallet } from "lucide-react"
+import {
+  Ban,
+  CheckCircle2,
+  CreditCard,
+  Eye,
+  FilePlus2,
+  Pencil,
+  Plus,
+  Receipt,
+  RotateCcw,
+  Search,
+  Send,
+  Wallet,
+  XCircle,
+} from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Counter } from "@/components/animations/Counter"
 import { InteractiveCard } from "@/components/animations/InteractiveCard"
 import { StaggerGroup } from "@/components/animations/StaggerGroup"
 import { SuccessCheckmark } from "@/components/animations/SuccessCheckmark"
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
+import {
+  canCancelInvoice,
+  canEditInvoice,
+  formatMoney,
+  getInvoiceBadgeVariant,
+  INVOICE_STATUS_OPTIONS,
+  isInvoiceClosed,
+  PAYMENT_METHOD_OPTIONS,
+} from "@/components/billing/billingHelpers"
+import { InvoiceDetailDialog } from "@/components/billing/InvoiceDetailDialog"
+import { InvoiceFormDialog } from "@/components/billing/InvoiceFormDialog"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -26,87 +52,345 @@ import { hasPermission } from "@/config/roles"
 import { useAuth } from "@/providers/AuthProvider"
 import {
   clinicApiService,
+  type DjangoCreateInvoiceInput,
   type DjangoInvoiceDto,
   type DjangoPaymentMethod,
+  type DjangoUpdateInvoiceInput,
 } from "@/services/clinicApiService"
 
-function formatMoney(raw: string | number): string {
-  const num = typeof raw === "number" ? raw : Number(raw)
-  return Number.isNaN(num) ? "$0.00" : `$${num.toFixed(2)}`
-}
-
 export default function ClinicBillingPage() {
+  const t = useTranslations("DashboardPages.billing")
+  const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
-  const canWriteBilling = hasPermission(
-    session?.activeRole,
-    "billing:write",
+  const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
+  const role = session?.activeRole
+
+  const canWriteBilling = hasPermission(role, "billing:write", activeClinic)
+  const canClinicalRead = hasPermission(role, "clinical:read", activeClinic)
+  const canTreatmentPlansRead = hasPermission(
+    role,
+    "treatment_plans:read",
     activeClinic
   )
 
+  // Filters
+  const [invoiceSearch, setInvoiceSearch] = useState("")
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState("")
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState("")
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState("")
+
+  // Modals & action feedback
+  const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false)
+  const [editingInvoice, setEditingInvoice] = useState<DjangoInvoiceDto | null>(
+    null
+  )
+  const [detailInvoiceId, setDetailInvoiceId] = useState<number | null>(null)
   const [paymentModalInvoice, setPaymentModalInvoice] =
     useState<DjangoInvoiceDto | null>(null)
+
+  const [confirmRowAction, setConfirmRowAction] = useState<
+    | { kind: "cancel-invoice"; id: number }
+    | { kind: "void-payment"; id: number }
+    | { kind: "refund-payment"; id: number }
+    | null
+  >(null)
+
+  // Payment form state
   const [amount, setAmount] = useState("")
   const [method, setMethod] = useState<DjangoPaymentMethod>("card")
   const [reference, setReference] = useState("")
   const [notes, setNotes] = useState("")
-  const [formError, setFormError] = useState("")
-  const [successReceipt, setSuccessReceipt] = useState("")
+  const [paymentFormError, setPaymentFormError] = useState("")
+  const [invoiceFormError, setInvoiceFormError] = useState("")
+  const [bannerSuccess, setBannerSuccess] = useState("")
+  const [bannerError, setBannerError] = useState("")
 
-  const { data: invoices = [], isLoading: invoicesLoading } = useQuery({
-    queryKey: ["clinic", clinicId, "invoices"],
+  // Unfiltered clinic totals & lookup maps
+  const { data: allInvoices = [] } = useQuery({
+    queryKey: ["clinic", clinicId, "invoices", "all"],
     queryFn: () => clinicApiService.getInvoices(),
     enabled: Boolean(session && clinicId),
   })
 
-  const { data: payments = [] } = useQuery({
-    queryKey: ["clinic", clinicId, "payments"],
+  const { data: allPayments = [] } = useQuery({
+    queryKey: ["clinic", clinicId, "payments", "all"],
     queryFn: () => clinicApiService.getPayments(),
     enabled: Boolean(session && clinicId),
   })
 
+  // Database-filtered lists
+  const { data: filteredInvoices = [], isLoading: invoicesLoading } = useQuery({
+    queryKey: [
+      "clinic",
+      clinicId,
+      "invoices",
+      "filtered",
+      invoiceStatusFilter,
+      invoiceSearch.trim(),
+    ],
+    queryFn: () =>
+      clinicApiService.getInvoices({
+        status: invoiceStatusFilter || undefined,
+        search: invoiceSearch.trim() || undefined,
+      }),
+    enabled: Boolean(session && clinicId),
+  })
+
+  const { data: filteredPayments = [], isLoading: paymentsLoading } = useQuery({
+    queryKey: [
+      "clinic",
+      clinicId,
+      "payments",
+      "filtered",
+      paymentStatusFilter,
+      paymentMethodFilter,
+    ],
+    queryFn: () =>
+      clinicApiService.getPayments({
+        status: paymentStatusFilter || undefined,
+        method: paymentMethodFilter || undefined,
+      }),
+    enabled: Boolean(session && clinicId),
+  })
+
+  // Supporting clinic records for invoice authoring
   const { data: patients = [] } = useQuery({
     queryKey: ["clinic", clinicId, "patients"],
     queryFn: () => clinicApiService.getPatients(),
     enabled: Boolean(session && clinicId),
   })
 
+  const { data: services = [] } = useQuery({
+    queryKey: ["clinic", clinicId, "services"],
+    queryFn: () => clinicApiService.getServices(),
+    enabled: Boolean(session && clinicId),
+  })
+
+  const { data: visits = [] } = useQuery({
+    queryKey: ["clinic", clinicId, "visits"],
+    queryFn: () => clinicApiService.getVisits(),
+    enabled: Boolean(session && clinicId && canClinicalRead),
+  })
+
+  const { data: treatments = [] } = useQuery({
+    queryKey: ["clinic", clinicId, "treatments"],
+    queryFn: () => clinicApiService.getTreatments(),
+    enabled: Boolean(session && clinicId && canTreatmentPlansRead),
+  })
+
+  async function invalidateBillingQueries() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["clinic", clinicId, "invoices"] }),
+      queryClient.invalidateQueries({ queryKey: ["clinic", clinicId, "payments"] }),
+      queryClient.invalidateQueries({
+        queryKey: ["clinic", clinicId, "dashboard-summary"],
+      }),
+    ])
+  }
+
+  // Mutations
+  const createInvoiceMutation = useMutation({
+    mutationFn: async ({
+      payload,
+      issueImmediately,
+    }: {
+      payload: DjangoCreateInvoiceInput
+      issueImmediately: boolean
+    }) => {
+      const created = await clinicApiService.createInvoice(payload)
+      if (issueImmediately) {
+        return clinicApiService.issueInvoice(created.id)
+      }
+      return created
+    },
+    onSuccess: async (created) => {
+      setInvoiceFormError("")
+      setBannerError("")
+      setBannerSuccess(
+        t("notices.invoiceCreated", {
+          number: created.invoice_number,
+          total: formatMoney(created.total),
+        })
+      )
+      setInvoiceDialogOpen(false)
+      setEditingInvoice(null)
+      await invalidateBillingQueries()
+    },
+    onError: (err) => {
+      setInvoiceFormError(
+        err instanceof Error ? err.message : t("errors.failedCreateInvoice")
+      )
+    },
+  })
+
+  const updateInvoiceMutation = useMutation({
+    mutationFn: ({
+      invoiceId,
+      payload,
+    }: {
+      invoiceId: number
+      payload: DjangoUpdateInvoiceInput
+    }) => clinicApiService.updateInvoice(invoiceId, payload),
+    onSuccess: async (updated) => {
+      setInvoiceFormError("")
+      setBannerError("")
+      setBannerSuccess(
+        t("notices.invoiceUpdated", { number: updated.invoice_number })
+      )
+      setInvoiceDialogOpen(false)
+      setEditingInvoice(null)
+      await invalidateBillingQueries()
+    },
+    onError: (err) => {
+      setInvoiceFormError(
+        err instanceof Error ? err.message : t("errors.failedUpdateInvoice")
+      )
+    },
+  })
+
+  const issueInvoiceMutation = useMutation({
+    mutationFn: clinicApiService.issueInvoice,
+    onSuccess: async (updated) => {
+      setBannerError("")
+      setBannerSuccess(
+        t("notices.invoiceIssued", { number: updated.invoice_number })
+      )
+      await invalidateBillingQueries()
+    },
+    onError: (err) => {
+      setBannerError(
+        err instanceof Error ? err.message : t("errors.failedIssueInvoice")
+      )
+    },
+  })
+
+  const cancelInvoiceMutation = useMutation({
+    mutationFn: clinicApiService.cancelInvoice,
+    onSuccess: async (updated) => {
+      setBannerError("")
+      setConfirmRowAction(null)
+      setBannerSuccess(
+        t("notices.invoiceCancelled", { number: updated.invoice_number })
+      )
+      await invalidateBillingQueries()
+    },
+    onError: (err) => {
+      setBannerError(
+        err instanceof Error ? err.message : t("errors.failedCancelInvoice")
+      )
+    },
+  })
+
   const paymentMutation = useMutation({
     mutationFn: clinicApiService.createPayment,
     onSuccess: async (created) => {
-      setSuccessReceipt(
-        `Recorded receipt ${created.receipt_number} (${formatMoney(created.amount)}).`
+      setBannerError("")
+      setBannerSuccess(
+        t("receiptSaved", {
+          receipt: created.receipt_number,
+          amount: formatMoney(created.amount),
+        })
       )
       setPaymentModalInvoice(null)
       setAmount("")
       setReference("")
       setNotes("")
-      setFormError("")
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["clinic", clinicId, "invoices"] }),
-        queryClient.invalidateQueries({ queryKey: ["clinic", clinicId, "payments"] }),
-        queryClient.invalidateQueries({ queryKey: ["clinic", clinicId, "dashboard-summary"] }),
-      ])
+      setPaymentFormError("")
+      await invalidateBillingQueries()
     },
     onError: (err) => {
-      setFormError(err instanceof Error ? err.message : "Failed to record payment.")
+      setPaymentFormError(
+        err instanceof Error ? err.message : t("errors.failedPayment")
+      )
     },
   })
 
+  const voidPaymentMutation = useMutation({
+    mutationFn: clinicApiService.voidPayment,
+    onSuccess: async (updated) => {
+      setBannerError("")
+      setConfirmRowAction(null)
+      setBannerSuccess(
+        t("notices.paymentVoided", { receipt: updated.receipt_number })
+      )
+      await invalidateBillingQueries()
+    },
+    onError: (err) => {
+      setBannerError(
+        err instanceof Error ? err.message : t("errors.failedVoidPayment")
+      )
+    },
+  })
+
+  const refundPaymentMutation = useMutation({
+    mutationFn: clinicApiService.refundPayment,
+    onSuccess: async (updated) => {
+      setBannerError("")
+      setConfirmRowAction(null)
+      setBannerSuccess(
+        t("notices.paymentRefunded", { receipt: updated.receipt_number })
+      )
+      await invalidateBillingQueries()
+    },
+    onError: (err) => {
+      setBannerError(
+        err instanceof Error ? err.message : t("errors.failedRefundPayment")
+      )
+    },
+  })
+
+  const anyActionBusy =
+    createInvoiceMutation.isPending ||
+    updateInvoiceMutation.isPending ||
+    issueInvoiceMutation.isPending ||
+    cancelInvoiceMutation.isPending ||
+    paymentMutation.isPending ||
+    voidPaymentMutation.isPending ||
+    refundPaymentMutation.isPending
+
+  // Lookup maps
   const patientMap = new Map(
     patients.map((p) => [p.id, `${p.first_name} ${p.last_name}`.trim()])
   )
+  const invoiceMap = new Map(allInvoices.map((inv) => [inv.id, inv]))
 
-  const totalBilled = invoices.reduce((acc, inv) => acc + Number(inv.total || 0), 0)
-  const totalPaid = invoices.reduce(
+  const detailInvoice =
+    detailInvoiceId !== null
+      ? (allInvoices.find((inv) => inv.id === detailInvoiceId) ??
+        filteredInvoices.find((inv) => inv.id === detailInvoiceId) ??
+        null)
+      : null
+
+  // Clinic-wide KPIs excluding cancelled/refunded invoices from active receivable totals
+  const activeInvoices = allInvoices.filter(
+    (inv) => !isInvoiceClosed(inv.status)
+  )
+  const totalBilled = activeInvoices.reduce(
+    (acc, inv) => acc + Number(inv.total || 0),
+    0
+  )
+  const totalPaid = activeInvoices.reduce(
     (acc, inv) => acc + Number(inv.paid_amount || 0),
     0
   )
-  const totalBalance = invoices.reduce(
+  const totalBalance = activeInvoices.reduce(
     (acc, inv) => acc + Number(inv.balance || 0),
     0
   )
+
+  function openCreateInvoiceModal() {
+    setEditingInvoice(null)
+    setInvoiceFormError("")
+    setInvoiceDialogOpen(true)
+  }
+
+  function openEditInvoiceModal(invoice: DjangoInvoiceDto) {
+    setEditingInvoice(invoice)
+    setInvoiceFormError("")
+    setInvoiceDialogOpen(true)
+  }
 
   function openPaymentModal(invoice: DjangoInvoiceDto) {
     setPaymentModalInvoice(invoice)
@@ -114,7 +398,7 @@ export default function ClinicBillingPage() {
     setMethod("card")
     setReference("")
     setNotes("")
-    setFormError("")
+    setPaymentFormError("")
   }
 
   async function handleRecordPayment(event: FormEvent<HTMLFormElement>) {
@@ -122,10 +406,10 @@ export default function ClinicBillingPage() {
     if (!paymentModalInvoice || paymentMutation.isPending) return
     const numeric = Number(amount)
     if (!amount.trim() || Number.isNaN(numeric) || numeric <= 0) {
-      setFormError("Please enter a valid payment amount greater than 0.")
+      setPaymentFormError(t("errValidAmount"))
       return
     }
-    setFormError("")
+    setPaymentFormError("")
     await paymentMutation.mutateAsync({
       invoice: paymentModalInvoice.id,
       amount: numeric.toFixed(2),
@@ -138,17 +422,54 @@ export default function ClinicBillingPage() {
   return (
     <ProtectedRouteGuard requiredPermission="billing:read" requireClinicSelection>
       <DashboardShell
-        title="Billing & Invoices"
-        subtitle={`Live invoices and payments for ${activeClinic?.name ?? "Clinic"}`}
+        title={t("title")}
+        subtitle={t("subtitle", { name: clinicName })}
+        actions={
+          canWriteBilling ? (
+            <Button
+              type="button"
+              onClick={openCreateInvoiceModal}
+              className="h-9 bg-[#087E8B] px-4 text-xs font-medium text-white hover:bg-[#087E8B]/90"
+            >
+              <FilePlus2 className="size-4" />
+              <span>{t("newInvoiceBtn")}</span>
+            </Button>
+          ) : null
+        }
       >
         <div className="space-y-6">
-          {successReceipt ? (
+          {bannerSuccess ? (
             <div
               role="status"
-              className="flex items-center gap-2.5 rounded-xl border border-[#087E8B]/30 bg-[#DFF5F5] px-4 py-3 text-xs font-medium text-[#16324F]"
+              className="flex items-center justify-between gap-2.5 rounded-xl border border-[#087E8B]/30 bg-[#DFF5F5] px-4 py-3 text-xs font-medium text-[#16324F]"
             >
-              <SuccessCheckmark />
-              <span>{successReceipt}</span>
+              <div className="flex items-center gap-2.5">
+                <SuccessCheckmark />
+                <span>{bannerSuccess}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBannerSuccess("")}
+                className="text-[#087E8B] hover:underline"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
+
+          {bannerError ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2.5 rounded-xl border border-[#16324F]/25 bg-white px-4 py-3 text-xs font-medium text-[#16324F]"
+            >
+              <span>{bannerError}</span>
+              <button
+                type="button"
+                onClick={() => setBannerError("")}
+                className="text-[#087E8B] hover:underline"
+              >
+                ×
+              </button>
             </div>
           ) : null}
 
@@ -162,12 +483,14 @@ export default function ClinicBillingPage() {
               <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0">
                 <CardContent className="flex items-center justify-between px-6">
                   <div>
-                    <p className="text-xs font-medium text-[#64748B]">Total Billed</p>
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {t("totalBilled")}
+                    </p>
                     <p className="mt-1 text-2xl font-semibold text-[#16324F]">
                       <Counter value={totalBilled} prefix="$" decimals={2} immediate />
                     </p>
                     <p className="mt-0.5 text-xs text-[#64748B]">
-                      {invoices.length} invoice{invoices.length === 1 ? "" : "s"}
+                      {t("invoicesCount", { count: activeInvoices.length })}
                     </p>
                   </div>
                   <div
@@ -184,12 +507,17 @@ export default function ClinicBillingPage() {
               <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0">
                 <CardContent className="flex items-center justify-between px-6">
                   <div>
-                    <p className="text-xs font-medium text-[#64748B]">Collected</p>
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {t("collected")}
+                    </p>
                     <p className="mt-1 text-2xl font-semibold text-[#087E8B]">
                       <Counter value={totalPaid} prefix="$" decimals={2} immediate />
                     </p>
                     <p className="mt-0.5 text-xs text-[#64748B]">
-                      {payments.length} payment receipt{payments.length === 1 ? "" : "s"}
+                      {t("receiptsCount", {
+                        count: allPayments.filter((p) => p.status === "completed")
+                          .length,
+                      })}
                     </p>
                   </div>
                   <div
@@ -207,13 +535,13 @@ export default function ClinicBillingPage() {
                 <CardContent className="flex items-center justify-between px-6">
                   <div>
                     <p className="text-xs font-medium text-[#64748B]">
-                      Outstanding Balance
+                      {t("outstanding")}
                     </p>
                     <p className="mt-1 text-2xl font-semibold text-[#16324F]">
                       <Counter value={totalBalance} prefix="$" decimals={2} immediate />
                     </p>
                     <p className="mt-0.5 text-xs text-[#64748B]">
-                      Across active clinic invoices
+                      {t("acrossInvoices")}
                     </p>
                   </div>
                   <div
@@ -229,39 +557,83 @@ export default function ClinicBillingPage() {
 
           {/* Invoices Table */}
           <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
-            <CardHeader className="px-6 pb-3">
+            <CardHeader className="flex flex-col gap-3 px-6 pb-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
                 <Receipt className="size-4 text-[#087E8B]" />
-                <span>Clinic Invoices ({invoices.length})</span>
+                <span>{t("invoicesTitle", { count: filteredInvoices.length })}</span>
               </CardTitle>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-[#64748B]" />
+                  <Input
+                    value={invoiceSearch}
+                    onChange={(e) => setInvoiceSearch(e.target.value)}
+                    placeholder={t("searchPlaceholder")}
+                    className="h-9 border-[#E2E8F0] bg-white pl-9 text-xs"
+                  />
+                </div>
+                <select
+                  aria-label={t("statusFilterAria")}
+                  value={invoiceStatusFilter}
+                  onChange={(e) => setInvoiceStatusFilter(e.target.value)}
+                  className="h-9 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#16324F] outline-none focus-visible:border-[#087E8B]"
+                >
+                  <option value="">{t("allStatuses")}</option>
+                  {INVOICE_STATUS_OPTIONS.map((statusOption) => (
+                    <option key={statusOption} value={statusOption}>
+                      {t(`invoiceStatuses.${statusOption}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </CardHeader>
+
             <CardContent className="px-6">
               {invoicesLoading ? (
-                <p className="text-sm text-[#64748B]">Loading invoices...</p>
-              ) : invoices.length === 0 ? (
-                <p className="text-sm text-[#64748B]">
-                  No invoices recorded for this clinic yet.
-                </p>
+                <p className="text-sm text-[#64748B]">{t("loadingInvoices")}</p>
+              ) : filteredInvoices.length === 0 ? (
+                <p className="text-sm text-[#64748B]">{t("emptyInvoices")}</p>
               ) : (
                 <div className="divide-y divide-[#E2E8F0]">
-                  {invoices.map((invoice) => {
+                  {filteredInvoices.map((invoice) => {
                     const patientName =
-                      patientMap.get(invoice.patient) ?? `Patient #${invoice.patient}`
+                      patientMap.get(invoice.patient) ??
+                      `${tCommon("patient")} #${invoice.patient}`
                     const balanceNum = Number(invoice.balance || 0)
+                    const closed = isInvoiceClosed(invoice.status)
+                    const statusLabel =
+                      t(`invoiceStatuses.${invoice.status}` as never) ||
+                      invoice.status
+                    const isConfirmCancel =
+                      confirmRowAction?.kind === "cancel-invoice" &&
+                      confirmRowAction.id === invoice.id
+
                     return (
                       <div
                         key={invoice.id}
-                        className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
+                        className="flex flex-col justify-between gap-3 py-4 lg:flex-row lg:items-center"
                       >
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-sm font-semibold text-[#16324F]">
+                            <button
+                              type="button"
+                              onClick={() => setDetailInvoiceId(invoice.id)}
+                              className="font-mono text-sm font-semibold text-[#16324F] hover:text-[#087E8B] hover:underline"
+                            >
                               {invoice.invoice_number}
-                            </span>
-                            <Badge variant="outline">{invoice.status}</Badge>
+                            </button>
+                            <Badge variant={getInvoiceBadgeVariant(invoice.status)}>
+                              {statusLabel}
+                            </Badge>
                             <span className="text-xs text-[#64748B]">
-                              Issued {invoice.issued_on}
+                              {t("issuedLabel", { date: invoice.issued_on })}
                             </span>
+                            {invoice.due_on ? (
+                              <span className="text-xs text-[#64748B]">
+                                · {t("dueLabel", { date: invoice.due_on })}
+                              </span>
+                            ) : null}
                           </div>
                           <p className="text-xs font-medium text-[#16324F]">
                             {patientName}
@@ -269,34 +641,113 @@ export default function ClinicBillingPage() {
                           {invoice.items.length > 0 ? (
                             <p className="text-xs text-[#64748B]">
                               {invoice.items
-                                .map((it) => `${it.description} (${formatMoney(it.line_total)})`)
+                                .map(
+                                  (it) =>
+                                    `${it.description} (${formatMoney(it.line_total)})`
+                                )
                                 .join(" · ")}
                             </p>
                           ) : null}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3">
-                          <div className="text-right text-xs">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <div className="mr-1 text-left text-xs lg:text-right">
                             <p className="font-semibold text-[#16324F]">
-                              Total: {formatMoney(invoice.total)}
+                              {t("totalLabel")}: {formatMoney(invoice.total)}
                             </p>
                             <p className="text-[#64748B]">
-                              Paid: {formatMoney(invoice.paid_amount)} · Balance:{" "}
+                              {t("paidLabel")}: {formatMoney(invoice.paid_amount)} ·{" "}
+                              {t("balanceLabel")}:{" "}
                               <span className="font-medium text-[#087E8B]">
                                 {formatMoney(invoice.balance)}
                               </span>
                             </p>
                           </div>
 
-                          {canWriteBilling && balanceNum > 0 ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setDetailInvoiceId(invoice.id)}
+                            className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#16324F]"
+                          >
+                            <Eye className="size-3.5 text-[#087E8B]" />
+                            <span>{t("viewBtn")}</span>
+                          </Button>
+
+                          {canWriteBilling && invoice.status === "draft" ? (
                             <Button
                               type="button"
                               size="sm"
+                              variant="outline"
+                              disabled={anyActionBusy}
+                              onClick={() =>
+                                void issueInvoiceMutation.mutateAsync(invoice.id)
+                              }
+                              className="h-8 border-[#087E8B]/40 px-2.5 text-xs text-[#087E8B] hover:bg-[#DFF5F5]"
+                            >
+                              <Send className="size-3.5" />
+                              <span>{t("issueBtn")}</span>
+                            </Button>
+                          ) : null}
+
+                          {canWriteBilling && canEditInvoice(invoice) ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={anyActionBusy}
+                              onClick={() => openEditInvoiceModal(invoice)}
+                              className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#16324F]"
+                            >
+                              <Pencil className="size-3.5 text-[#087E8B]" />
+                              <span>{t("editBtn")}</span>
+                            </Button>
+                          ) : null}
+
+                          {canWriteBilling && canCancelInvoice(invoice) ? (
+                            isConfirmCancel ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={anyActionBusy}
+                                onClick={() =>
+                                  void cancelInvoiceMutation.mutateAsync(invoice.id)
+                                }
+                                className="h-8 bg-[#16324F] px-2.5 text-xs text-white"
+                              >
+                                {t("confirmCancelInvoice")}
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={anyActionBusy}
+                                onClick={() =>
+                                  setConfirmRowAction({
+                                    kind: "cancel-invoice",
+                                    id: invoice.id,
+                                  })
+                                }
+                                className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#64748B]"
+                              >
+                                <XCircle className="size-3.5" />
+                                <span>{t("cancelInvoiceBtn")}</span>
+                              </Button>
+                            )
+                          ) : null}
+
+                          {canWriteBilling && !closed && balanceNum > 0 ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={anyActionBusy}
                               onClick={() => openPaymentModal(invoice)}
                               className="h-8 bg-[#087E8B] px-3 text-xs text-white hover:bg-[#087E8B]/90"
                             >
                               <Plus className="size-3.5" />
-                              <span>Record Payment</span>
+                              <span>{t("recordPaymentBtn")}</span>
                             </Button>
                           ) : null}
                         </div>
@@ -310,45 +761,239 @@ export default function ClinicBillingPage() {
 
           {/* Payment History */}
           <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
-            <CardHeader className="px-6 pb-3">
+            <CardHeader className="flex flex-col gap-3 px-6 pb-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
                 <CreditCard className="size-4 text-[#087E8B]" />
-                <span>Payment Receipts ({payments.length})</span>
+                <span>{t("receiptsTitle", { count: filteredPayments.length })}</span>
               </CardTitle>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label={t("methodFilterAria")}
+                  value={paymentMethodFilter}
+                  onChange={(e) => setPaymentMethodFilter(e.target.value)}
+                  className="h-9 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#16324F] outline-none focus-visible:border-[#087E8B]"
+                >
+                  <option value="">{t("allMethods")}</option>
+                  {PAYMENT_METHOD_OPTIONS.map((m) => (
+                    <option key={m} value={m}>
+                      {t(`paymentMethods.${m}`)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={t("statusFilterAria")}
+                  value={paymentStatusFilter}
+                  onChange={(e) => setPaymentStatusFilter(e.target.value)}
+                  className="h-9 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#16324F] outline-none focus-visible:border-[#087E8B]"
+                >
+                  <option value="">{t("allStatuses")}</option>
+                  <option value="completed">{t("paymentStatuses.completed")}</option>
+                  <option value="void">{t("paymentStatuses.void")}</option>
+                  <option value="refunded">{t("paymentStatuses.refunded")}</option>
+                </select>
+              </div>
             </CardHeader>
+
             <CardContent className="px-6">
-              {payments.length === 0 ? (
-                <p className="text-sm text-[#64748B]">No payments logged yet.</p>
+              {paymentsLoading ? (
+                <p className="text-sm text-[#64748B]">{t("loadingInvoices")}</p>
+              ) : filteredPayments.length === 0 ? (
+                <p className="text-sm text-[#64748B]">{t("emptyReceipts")}</p>
               ) : (
                 <div className="divide-y divide-[#E2E8F0]">
-                  {payments.map((payment) => (
-                    <div
-                      key={payment.id}
-                      className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
-                    >
-                      <div>
-                        <p className="font-mono font-semibold text-[#16324F]">
-                          {payment.receipt_number}
-                        </p>
-                        <p className="text-[#64748B]">
-                          Method: {payment.method}
-                          {payment.reference ? ` · Ref: ${payment.reference}` : ""}
-                        </p>
+                  {filteredPayments.map((payment) => {
+                    const linkedInvoice = invoiceMap.get(payment.invoice)
+                    const patientLabel = linkedInvoice
+                      ? (patientMap.get(linkedInvoice.patient) ?? "")
+                      : ""
+                    const methodLabel =
+                      t(`paymentMethods.${payment.method}` as never) ||
+                      payment.method
+                    const statusLabel =
+                      t(`paymentStatuses.${payment.status}` as never) ||
+                      payment.status
+                    const isCompleted = payment.status === "completed"
+                    const isVoidConfirm =
+                      confirmRowAction?.kind === "void-payment" &&
+                      confirmRowAction.id === payment.id
+                    const isRefundConfirm =
+                      confirmRowAction?.kind === "refund-payment" &&
+                      confirmRowAction.id === payment.id
+
+                    return (
+                      <div
+                        key={payment.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono font-semibold text-[#16324F]">
+                              {payment.receipt_number}
+                            </span>
+                            {linkedInvoice ? (
+                              <button
+                                type="button"
+                                onClick={() => setDetailInvoiceId(linkedInvoice.id)}
+                                className="font-mono text-[#087E8B] hover:underline"
+                              >
+                                {linkedInvoice.invoice_number}
+                              </button>
+                            ) : null}
+                            {patientLabel ? (
+                              <span className="text-[#16324F]">· {patientLabel}</span>
+                            ) : null}
+                          </div>
+                          <p className="text-[#64748B]">
+                            {t("methodLabelPrefix")} {methodLabel}
+                            {payment.reference
+                              ? ` · ${t("refPrefix")} ${payment.reference}`
+                              : ""}{" "}
+                            · {new Date(payment.paid_at).toLocaleString()}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="secondary">{statusLabel}</Badge>
+                          <span className="font-semibold text-[#087E8B]">
+                            {formatMoney(payment.amount)}
+                          </span>
+
+                          {canWriteBilling && isCompleted ? (
+                            isVoidConfirm ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={anyActionBusy}
+                                onClick={() =>
+                                  void voidPaymentMutation.mutateAsync(payment.id)
+                                }
+                                className="h-7 bg-[#16324F] px-2 text-[11px] text-white"
+                              >
+                                {t("confirmVoid")}
+                              </Button>
+                            ) : isRefundConfirm ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={anyActionBusy}
+                                onClick={() =>
+                                  void refundPaymentMutation.mutateAsync(payment.id)
+                                }
+                                className="h-7 bg-[#16324F] px-2 text-[11px] text-white"
+                              >
+                                {t("confirmRefund")}
+                              </Button>
+                            ) : (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={anyActionBusy}
+                                  onClick={() =>
+                                    setConfirmRowAction({
+                                      kind: "void-payment",
+                                      id: payment.id,
+                                    })
+                                  }
+                                  className="h-7 border-[#E2E8F0] px-2 text-[11px] text-[#64748B]"
+                                >
+                                  <Ban className="size-3" />
+                                  <span>{t("voidBtn")}</span>
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={anyActionBusy}
+                                  onClick={() =>
+                                    setConfirmRowAction({
+                                      kind: "refund-payment",
+                                      id: payment.id,
+                                    })
+                                  }
+                                  className="h-7 border-[#E2E8F0] px-2 text-[11px] text-[#64748B]"
+                                >
+                                  <RotateCcw className="size-3" />
+                                  <span>{t("refundBtn")}</span>
+                                </Button>
+                              </>
+                            )
+                          ) : null}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary">{payment.status}</Badge>
-                        <span className="font-semibold text-[#087E8B]">
-                          {formatMoney(payment.amount)}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </CardContent>
           </Card>
         </div>
 
+        {/* Create / Edit Invoice Dialog */}
+        <InvoiceFormDialog
+          open={invoiceDialogOpen}
+          onOpenChange={(open) => {
+            setInvoiceDialogOpen(open)
+            if (!open) {
+              setEditingInvoice(null)
+              setInvoiceFormError("")
+            }
+          }}
+          editingInvoice={editingInvoice}
+          patients={patients}
+          services={services}
+          visits={visits}
+          treatments={treatments}
+          canClinicalRead={canClinicalRead}
+          canTreatmentPlansRead={canTreatmentPlansRead}
+          isSubmitting={
+            createInvoiceMutation.isPending || updateInvoiceMutation.isPending
+          }
+          externalError={invoiceFormError}
+          onCreate={async (payload, issueImmediately) => {
+            await createInvoiceMutation.mutateAsync({
+              payload,
+              issueImmediately,
+            })
+          }}
+          onUpdate={async (invoiceId, payload) => {
+            await updateInvoiceMutation.mutateAsync({ invoiceId, payload })
+          }}
+        />
+
+        {/* Invoice Details Dialog */}
+        <InvoiceDetailDialog
+          invoice={detailInvoice}
+          clinicName={clinicName}
+          patientName={
+            detailInvoice
+              ? (patientMap.get(detailInvoice.patient) ??
+                `${tCommon("patient")} #${detailInvoice.patient}`)
+              : ""
+          }
+          payments={allPayments}
+          canWriteBilling={canWriteBilling}
+          isBusy={anyActionBusy}
+          onClose={() => setDetailInvoiceId(null)}
+          onRecordPayment={openPaymentModal}
+          onEdit={openEditInvoiceModal}
+          onIssue={async (invoiceId) => {
+            await issueInvoiceMutation.mutateAsync(invoiceId)
+          }}
+          onCancelInvoice={async (invoiceId) => {
+            await cancelInvoiceMutation.mutateAsync(invoiceId)
+          }}
+          onVoidPayment={async (paymentId) => {
+            await voidPaymentMutation.mutateAsync(paymentId)
+          }}
+          onRefundPayment={async (paymentId) => {
+            await refundPaymentMutation.mutateAsync(paymentId)
+          }}
+        />
+
+        {/* Record Payment Dialog */}
         <Dialog
           open={Boolean(paymentModalInvoice)}
           onOpenChange={(open) => !open && setPaymentModalInvoice(null)}
@@ -356,10 +1001,10 @@ export default function ClinicBillingPage() {
           <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Record Invoice Payment
+                {t("dialogTitle")}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Invoice {paymentModalInvoice?.invoice_number} · Balance due{" "}
+                {paymentModalInvoice?.invoice_number} ·{" "}
                 {paymentModalInvoice
                   ? formatMoney(paymentModalInvoice.balance)
                   : ""}
@@ -369,7 +1014,7 @@ export default function ClinicBillingPage() {
             <form onSubmit={handleRecordPayment} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="pay-amount" className="text-[#16324F]">
-                  Amount (USD)
+                  {t("amountLabel")}
                 </Label>
                 <Input
                   id="pay-amount"
@@ -385,7 +1030,7 @@ export default function ClinicBillingPage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="pay-method" className="text-[#16324F]">
-                  Payment Method
+                  {t("methodLabel")}
                 </Label>
                 <select
                   id="pay-method"
@@ -393,46 +1038,46 @@ export default function ClinicBillingPage() {
                   onChange={(e) => setMethod(e.target.value as DjangoPaymentMethod)}
                   className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F] outline-none focus-visible:border-[#087E8B]"
                 >
-                  <option value="card">Card</option>
-                  <option value="cash">Cash</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                  <option value="insurance">Insurance</option>
-                  <option value="other">Other</option>
+                  {PAYMENT_METHOD_OPTIONS.map((m) => (
+                    <option key={m} value={m}>
+                      {t(`paymentMethods.${m}`)}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="pay-ref" className="text-[#16324F]">
-                  Reference (Optional)
+                  {t("refLabel")}
                 </Label>
                 <Input
                   id="pay-ref"
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
-                  placeholder="Receipt / Transaction ID"
+                  placeholder={t("refPlaceholder")}
                   className="h-9 border-[#E2E8F0] bg-white"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="pay-notes" className="text-[#16324F]">
-                  Notes (Optional)
+                  {t("notesLabel")}
                 </Label>
                 <Input
                   id="pay-notes"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Front-desk settlement note"
+                  placeholder={t("notesPlaceholder")}
                   className="h-9 border-[#E2E8F0] bg-white"
                 />
               </div>
 
-              {formError ? (
+              {paymentFormError ? (
                 <p
                   role="alert"
                   className="rounded-md border border-[#087E8B]/30 bg-[#DFF5F5] px-3 py-2 text-xs text-[#16324F]"
                 >
-                  {formError}
+                  {paymentFormError}
                 </p>
               ) : null}
 
@@ -443,14 +1088,14 @@ export default function ClinicBillingPage() {
                   onClick={() => setPaymentModalInvoice(null)}
                   className="border-[#E2E8F0] text-[#16324F]"
                 >
-                  Cancel
+                  {tCommon("cancel")}
                 </Button>
                 <Button
                   type="submit"
                   disabled={paymentMutation.isPending}
                   className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
                 >
-                  {paymentMutation.isPending ? "Saving..." : "Save Payment"}
+                  {paymentMutation.isPending ? tCommon("saving") : t("savePayment")}
                 </Button>
               </div>
             </form>

@@ -4,6 +4,7 @@ import { Suspense, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Eye, EyeOff, KeyRound } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Reveal } from "@/components/animations/Reveal"
 import { SuccessCheckmark } from "@/components/animations/SuccessCheckmark"
@@ -17,6 +18,8 @@ import { useResetPassword } from "@/hooks/auth"
 import { ApiRequestError } from "@/lib/apiClient"
 
 function ResetPasswordInner() {
+  const t = useTranslations("ResetPasswordPage")
+  const tAuth = useTranslations("AuthCommon")
   const router = useRouter()
   const searchParams = useSearchParams()
   const resetMutation = useResetPassword()
@@ -47,17 +50,15 @@ function ResetPasswordInner() {
     if (resetMutation.isPending) return
 
     if (linkIncomplete) {
-      setValidationError(
-        "Reset link is missing uid or token parameters. Request a new password reset email."
-      )
+      setValidationError(t("errIncompleteLink"))
       return
     }
     if (newPassword.length < 8) {
-      setValidationError("Password must be at least 8 characters long.")
+      setValidationError(t("errMinChars"))
       return
     }
     if (newPassword !== confirmPassword) {
-      setValidationError("Passwords do not match.")
+      setValidationError(t("errMismatch"))
       return
     }
 
@@ -82,13 +83,13 @@ function ResetPasswordInner() {
           <CardHeader className="px-6 pb-2">
             <div className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-md bg-[#DFF5F5] px-2.5 py-1 text-xs font-medium text-[#087E8B]">
               <KeyRound className="size-3.5" />
-              <span>Set New Password</span>
+              <span>{t("badge")}</span>
             </div>
             <CardTitle className="text-xl font-semibold text-[#16324F]">
-              Reset Clinic Password
+              {t("title")}
             </CardTitle>
             <p className="text-sm leading-relaxed text-[#64748B]">
-              Choose a new password for your clinic account.
+              {t("description")}
             </p>
           </CardHeader>
 
@@ -99,21 +100,20 @@ function ResetPasswordInner() {
                   className="rounded-md border border-[#087E8B]/30 bg-[#DFF5F5] px-3 py-2.5 text-xs font-medium text-[#16324F]"
                   role="alert"
                 >
-                  This password reset URL is missing required <code className="font-mono">uid</code>{" "}
-                  or <code className="font-mono">token</code> query parameters.
+                  {t("incompleteLink")}
                 </p>
                 <div className="flex items-center justify-between text-xs">
                   <Link
                     href="/forgot-password"
                     className="font-medium text-[#087E8B] hover:underline"
                   >
-                    Request a new reset link
+                    {t("requestNewLink")}
                   </Link>
                   <Link
                     href="/login"
                     className="font-medium text-[#64748B] hover:text-[#087E8B]"
                   >
-                    Back to Sign In
+                    {tAuth("backToSignIn")}
                   </Link>
                 </div>
               </div>
@@ -125,13 +125,13 @@ function ResetPasswordInner() {
                 className="flex items-start gap-2.5 rounded-lg border border-[#087E8B]/30 bg-[#DFF5F5] p-3.5 text-xs text-[#16324F]"
               >
                 <SuccessCheckmark className="mt-0.5" />
-                <span>Password updated successfully. Redirecting to login...</span>
+                <span>{t("successMessage")}</span>
               </Reveal>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                 <div className="space-y-1.5">
                   <Label htmlFor="rp-new-pass" className="text-[#16324F]">
-                    New Password
+                    {t("newPasswordLabel")}
                   </Label>
                   <div className="relative">
                     <Input
@@ -143,7 +143,7 @@ function ResetPasswordInner() {
                         setNewPassword(e.target.value)
                         if (validationError) setValidationError("")
                       }}
-                      placeholder="Minimum 8 characters"
+                      placeholder={t("minCharsPlaceholder")}
                       aria-invalid={Boolean(newPasswordFieldError)}
                       className="h-10 border-[#E2E8F0] bg-white pr-10 text-[#16324F]"
                       required
@@ -151,7 +151,9 @@ function ResetPasswordInner() {
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={
+                        showPassword ? tAuth("hidePassword") : tAuth("showPassword")
+                      }
                       aria-pressed={showPassword}
                       className="absolute inset-y-0 right-0 flex items-center px-3 text-[#64748B] hover:text-[#087E8B]"
                     >
@@ -169,7 +171,7 @@ function ResetPasswordInner() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="rp-confirm-pass" className="text-[#16324F]">
-                    Confirm New Password
+                    {t("confirmPasswordLabel")}
                   </Label>
                   <Input
                     id="rp-confirm-pass"
@@ -180,7 +182,7 @@ function ResetPasswordInner() {
                       setConfirmPassword(e.target.value)
                       if (validationError) setValidationError("")
                     }}
-                    placeholder="Re-enter new password"
+                    placeholder={t("confirmPlaceholder")}
                     className="h-10 border-[#E2E8F0] bg-white text-[#16324F]"
                     required
                   />
@@ -201,8 +203,8 @@ function ResetPasswordInner() {
                   className="h-10 w-full rounded-lg bg-[#087E8B] text-sm font-medium text-white hover:bg-[#087E8B]/90"
                 >
                   {resetMutation.isPending
-                    ? "Updating Password..."
-                    : "Confirm Password Reset"}
+                    ? t("updating")
+                    : t("confirmButton")}
                 </Button>
 
                 <div className="text-center">
@@ -210,7 +212,7 @@ function ResetPasswordInner() {
                     href="/login"
                     className="text-xs font-medium text-[#64748B] hover:text-[#087E8B]"
                   >
-                    Back to Sign In
+                    {tAuth("backToSignIn")}
                   </Link>
                 </div>
               </form>
@@ -223,11 +225,13 @@ function ResetPasswordInner() {
 }
 
 export default function ResetPasswordPage() {
+  const t = useTranslations("ResetPasswordPage")
+
   return (
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] text-sm text-[#64748B]">
-          Loading password reset...
+          {t("loadingReset")}
         </div>
       }
     >

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { FileHeart, Pencil, Search, UserPlus } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
@@ -27,9 +28,12 @@ import {
 } from "@/services/clinicApiService"
 
 export default function ClinicPatientsPage() {
+  const t = useTranslations("DashboardPages.patients")
+  const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
+  const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
   const role = session?.activeRole
   const canWrite = hasPermission(role, "patients:write", activeClinic)
   const canClinicalRead = hasPermission(role, "clinical:read", activeClinic)
@@ -91,7 +95,7 @@ export default function ClinicPatientsPage() {
       })
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Could not register patient."
+        err instanceof Error ? err.message : t("errCreate")
       )
     }
   }
@@ -112,7 +116,7 @@ export default function ClinicPatientsPage() {
       })
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Could not update patient contact."
+        err instanceof Error ? err.message : t("errUpdate")
       )
     }
   }
@@ -136,8 +140,8 @@ export default function ClinicPatientsPage() {
   return (
     <ProtectedRouteGuard requiredPermission="patients:read" requireClinicSelection>
       <DashboardShell
-        title={role === "DENTIST" ? "My Patients & Histories" : "Patient Directory"}
-        subtitle={`Clinic-scoped patient records in ${activeClinic?.name ?? "Clinic"}`}
+        title={role === "DENTIST" ? t("myPatientsTitle") : t("title")}
+        subtitle={t("subtitle", { name: clinicName })}
         actions={
           canWrite ? (
             <Button
@@ -149,7 +153,7 @@ export default function ClinicPatientsPage() {
               className="h-9 bg-[#087E8B] px-4 text-xs font-medium text-white hover:bg-[#087E8B]/90"
             >
               <UserPlus className="size-4" />
-              <span>Register Patient</span>
+              <span>{t("registerBtn")}</span>
             </Button>
           ) : null
         }
@@ -157,33 +161,33 @@ export default function ClinicPatientsPage() {
         <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
           <CardHeader className="flex flex-col gap-3 px-6 pb-4 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle className="text-base font-semibold text-[#16324F]">
-              Registered Patients ({patients.length})
+              {t("directoryTitle", { count: patients.length })}
             </CardTitle>
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-[#64748B]" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name, code, phone..."
+                placeholder={t("searchPlaceholder")}
                 className="h-9 border-[#E2E8F0] bg-white pl-9 text-sm"
               />
             </div>
           </CardHeader>
           <CardContent className="overflow-x-auto px-6">
             {isLoading ? (
-              <p className="text-sm text-[#64748B]">Loading clinic patients...</p>
+              <p className="text-sm text-[#64748B]">{t("loading")}</p>
             ) : patients.length === 0 ? (
-              <p className="text-sm text-[#64748B]">No patients found.</p>
+              <p className="text-sm text-[#64748B]">{t("empty")}</p>
             ) : (
               <table className="w-full min-w-[740px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
-                    <th className="py-3 pr-4">Code</th>
-                    <th className="py-3 pr-4">Patient</th>
-                    <th className="py-3 pr-4">Contact</th>
-                    <th className="py-3 pr-4">Address</th>
-                    <th className="py-3 pr-4">Status</th>
-                    <th className="py-3 text-right">Actions</th>
+                    <th className="py-3 pr-4">{t("code")}</th>
+                    <th className="py-3 pr-4">{t("name")}</th>
+                    <th className="py-3 pr-4">{t("contact")}</th>
+                    <th className="py-3 pr-4">{tCommon("address")}</th>
+                    <th className="py-3 pr-4">{tCommon("status")}</th>
+                    <th className="py-3 text-right">{tCommon("actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
@@ -197,7 +201,7 @@ export default function ClinicPatientsPage() {
                           {patient.first_name} {patient.last_name}
                         </p>
                         <p className="text-xs text-[#64748B]">
-                          DOB: {patient.date_of_birth ?? "—"}
+                          {tCommon("dob")} {patient.date_of_birth ?? "—"}
                         </p>
                       </td>
                       <td className="py-3.5 pr-4 text-xs text-[#64748B]">
@@ -209,7 +213,9 @@ export default function ClinicPatientsPage() {
                       </td>
                       <td className="py-3.5 pr-4">
                         <Badge variant={patient.is_active ? "default" : "outline"}>
-                          {patient.is_active ? "ACTIVE" : "INACTIVE"}
+                          {patient.is_active
+                            ? tCommon("active")
+                            : tCommon("inactive")}
                         </Badge>
                       </td>
                       <td className="py-3.5 text-right">
@@ -222,7 +228,7 @@ export default function ClinicPatientsPage() {
                               className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#087E8B] hover:bg-[#DFF5F5]"
                             >
                               <FileHeart className="size-3.5" />
-                              <span>History</span>
+                              <span>{t("historyBtn")}</span>
                             </Button>
                           ) : null}
                           {canWrite ? (
@@ -238,7 +244,7 @@ export default function ClinicPatientsPage() {
                               className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#16324F]"
                             >
                               <Pencil className="size-3.5 text-[#087E8B]" />
-                              <span>Contact</span>
+                              <span>{t("contactBtn")}</span>
                             </Button>
                           ) : null}
                         </div>
@@ -256,16 +262,16 @@ export default function ClinicPatientsPage() {
           <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Register New Patient
+                {t("createTitle")}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Creates a clinic-scoped patient in {activeClinic?.name}.
+                {t("createDesc", { name: clinicName })}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreatePatient} className="mt-2 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="pat-first">First Name *</Label>
+                  <Label htmlFor="pat-first">{t("firstNameLabel")}</Label>
                   <Input
                     id="pat-first"
                     value={firstName}
@@ -274,7 +280,7 @@ export default function ClinicPatientsPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="pat-last">Last Name</Label>
+                  <Label htmlFor="pat-last">{t("lastNameLabel")}</Label>
                   <Input
                     id="pat-last"
                     value={lastName}
@@ -284,7 +290,7 @@ export default function ClinicPatientsPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="pat-phone">Phone</Label>
+                  <Label htmlFor="pat-phone">{tCommon("phone")}</Label>
                   <Input
                     id="pat-phone"
                     value={phone}
@@ -292,7 +298,7 @@ export default function ClinicPatientsPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="pat-dob">Date of Birth</Label>
+                  <Label htmlFor="pat-dob">{t("dobLabel")}</Label>
                   <Input
                     id="pat-dob"
                     type="date"
@@ -302,7 +308,7 @@ export default function ClinicPatientsPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pat-email">Email</Label>
+                <Label htmlFor="pat-email">{tCommon("email")}</Label>
                 <Input
                   id="pat-email"
                   type="email"
@@ -311,7 +317,7 @@ export default function ClinicPatientsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pat-address">Address</Label>
+                <Label htmlFor="pat-address">{tCommon("address")}</Label>
                 <Input
                   id="pat-address"
                   value={address}
@@ -327,13 +333,13 @@ export default function ClinicPatientsPage() {
                   variant="outline"
                   onClick={() => setDialogOpen(false)}
                 >
-                  Cancel
+                  {tCommon("cancel")}
                 </Button>
                 <Button
                   type="submit"
                   className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
                 >
-                  Save Patient
+                  {t("savePatient")}
                 </Button>
               </div>
             </form>
@@ -348,16 +354,19 @@ export default function ClinicPatientsPage() {
           <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Update Patient Contact
+                {t("editTitle")}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Update contact details for {editingPatient?.first_name}{" "}
-                {editingPatient?.last_name}.
+                {t("editDesc", {
+                  name: `${editingPatient?.first_name ?? ""} ${
+                    editingPatient?.last_name ?? ""
+                  }`.trim(),
+                })}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSaveContact} className="mt-2 space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="edit-pat-phone">Phone</Label>
+                <Label htmlFor="edit-pat-phone">{tCommon("phone")}</Label>
                 <Input
                   id="edit-pat-phone"
                   value={editPhone}
@@ -365,7 +374,7 @@ export default function ClinicPatientsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="edit-pat-email">Email</Label>
+                <Label htmlFor="edit-pat-email">{tCommon("email")}</Label>
                 <Input
                   id="edit-pat-email"
                   type="email"
@@ -374,7 +383,7 @@ export default function ClinicPatientsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="edit-pat-address">Address</Label>
+                <Label htmlFor="edit-pat-address">{tCommon("address")}</Label>
                 <Input
                   id="edit-pat-address"
                   value={editAddress}
@@ -387,13 +396,13 @@ export default function ClinicPatientsPage() {
                   variant="outline"
                   onClick={() => setEditingPatient(null)}
                 >
-                  Cancel
+                  {tCommon("cancel")}
                 </Button>
                 <Button
                   type="submit"
                   className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
                 >
-                  Update Contact
+                  {t("updateContactBtn")}
                 </Button>
               </div>
             </form>
@@ -408,18 +417,21 @@ export default function ClinicPatientsPage() {
           <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Medical &amp; Dental History · {historyPatient?.first_name}{" "}
-                {historyPatient?.last_name}
+                {t("historyTitle", {
+                  name: `${historyPatient?.first_name ?? ""} ${
+                    historyPatient?.last_name ?? ""
+                  }`.trim(),
+                })}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Protected clinical history (`GET/POST /v1/patients/{"{id}"}/medical-history/`).
+                {t("historyDesc")}
               </DialogDescription>
             </DialogHeader>
 
             <div className="max-h-56 space-y-2 overflow-y-auto">
               {medicalHistory.length === 0 ? (
                 <p className="text-xs text-[#64748B]">
-                  No medical history items recorded yet.
+                  {t("noHistory")}
                 </p>
               ) : (
                 medicalHistory.map((item) => (
@@ -448,7 +460,7 @@ export default function ClinicPatientsPage() {
               >
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="mh-type">Category</Label>
+                    <Label htmlFor="mh-type">{t("categoryLabel")}</Label>
                     <select
                       id="mh-type"
                       value={histType}
@@ -463,12 +475,12 @@ export default function ClinicPatientsPage() {
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="mh-title">Title *</Label>
+                    <Label htmlFor="mh-title">{t("titleLabel")}</Label>
                     <Input
                       id="mh-title"
                       value={histTitle}
                       onChange={(e) => setHistTitle(e.target.value)}
-                      placeholder="Penicillin allergy"
+                      placeholder={t("titlePlaceholder")}
                       required
                     />
                   </div>
@@ -477,14 +489,14 @@ export default function ClinicPatientsPage() {
                   rows={2}
                   value={histDetails}
                   onChange={(e) => setHistDetails(e.target.value)}
-                  placeholder="Clinical observations..."
+                  placeholder={t("detailsPlaceholder")}
                 />
                 <div className="flex justify-end">
                   <Button
                     type="submit"
                     className="h-8 bg-[#087E8B] px-3 text-xs text-white hover:bg-[#087E8B]/90"
                   >
-                    Add History Entry
+                    {t("addHistoryBtn")}
                   </Button>
                 </div>
               </form>

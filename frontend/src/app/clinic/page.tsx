@@ -11,6 +11,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Counter } from "@/components/animations/Counter"
 import { InteractiveCard } from "@/components/animations/InteractiveCard"
@@ -20,7 +21,7 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { hasPermission, ROLE_METADATA, SUPPORTED_ROLES } from "@/config/roles"
+import { hasPermission, SUPPORTED_ROLES } from "@/config/roles"
 import { useAuth } from "@/providers/AuthProvider"
 import {
   clinicApiService,
@@ -28,6 +29,9 @@ import {
 } from "@/services/clinicApiService"
 
 export default function ClinicDashboardPage() {
+  const t = useTranslations("DashboardPages.overview")
+  const tCommon = useTranslations("DashboardPages.common")
+  const tShell = useTranslations("DashboardShell")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
@@ -94,30 +98,31 @@ export default function ClinicDashboardPage() {
     (a) => a.status === "checked_in" || a.status === "in_progress"
   ).length
 
-  const roleLabel = role ? ROLE_METADATA[role].label : "Clinic Workspace"
+  const roleLabel = role ? tShell(`roles.${role}`) : tCommon("clinicFallback")
+  const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
 
   return (
     <ProtectedRouteGuard allowedRoles={SUPPORTED_ROLES} requireClinicSelection>
       <DashboardShell
-        title={`${roleLabel} Overview`}
+        title={`${roleLabel} ${t("titleSuffix")}`}
         subtitle={
           activeClinic
             ? `${activeClinic.name} (${activeClinic.slug})`
-            : "Clinic Workspace"
+            : tShell("activeClinicWorkspace")
         }
         actions={
           canManageStaff ? (
             <Link href="/dashboard/treatments">
               <Button className="h-9 bg-[#087E8B] px-4 text-xs font-medium text-white hover:bg-[#087E8B]/90">
                 <Stethoscope className="size-4" />
-                <span>Clinic Services</span>
+                <span>{t("clinicServicesBtn")}</span>
               </Button>
             </Link>
           ) : canCheckins ? (
             <Link href="/dashboard/check-ins">
               <Button className="h-9 bg-[#087E8B] px-4 text-xs font-medium text-white hover:bg-[#087E8B]/90">
                 <UserCheck className="size-4" />
-                <span>Open Check-Ins</span>
+                <span>{t("openCheckInsBtn")}</span>
               </Button>
             </Link>
           ) : null
@@ -136,13 +141,15 @@ export default function ClinicDashboardPage() {
                   <CardContent className="flex items-center justify-between px-6">
                     <div>
                       <p className="text-xs font-medium text-[#64748B]">
-                        {role === "DENTIST" ? "Clinic Patients" : "Registered Patients"}
+                        {role === "DENTIST"
+                          ? t("clinicPatients")
+                          : t("registeredPatients")}
                       </p>
                       <p className="mt-1 text-2xl font-semibold text-[#16324F]">
                         <Counter value={patients.length} immediate />
                       </p>
                       <p className="mt-0.5 text-xs text-[#087E8B]">
-                        Scoped to {activeClinic?.name}
+                        {t("scopedTo", { name: clinicName })}
                       </p>
                     </div>
                     <div
@@ -161,12 +168,14 @@ export default function ClinicDashboardPage() {
                 <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
                   <CardContent className="flex items-center justify-between px-6">
                     <div>
-                      <p className="text-xs font-medium text-[#64748B]">Appointments</p>
+                      <p className="text-xs font-medium text-[#64748B]">
+                        {t("appointments")}
+                      </p>
                       <p className="mt-1 text-2xl font-semibold text-[#16324F]">
                         <Counter value={appointments.length} immediate />
                       </p>
                       <p className="mt-0.5 text-xs text-[#64748B]">
-                        {activeAppointmentsCount} active in clinic
+                        {t("activeInClinic", { count: activeAppointmentsCount })}
                       </p>
                     </div>
                     <div
@@ -186,15 +195,15 @@ export default function ClinicDashboardPage() {
                   <CardContent className="flex items-center justify-between px-6">
                     <div>
                       <p className="text-xs font-medium text-[#64748B]">
-                        Clinical Visits
+                        {t("clinicalVisits")}
                       </p>
                       <p className="mt-1 text-2xl font-semibold text-[#16324F]">
                         <Counter value={visits.length} immediate />
                       </p>
                       <p className="mt-0.5 text-xs text-[#64748B]">
                         {canPrescriptions
-                          ? `${prescriptions.length} prescriptions`
-                          : "Clinical record entries"}
+                          ? t("prescriptionsCount", { count: prescriptions.length })
+                          : t("clinicalEntries")}
                       </p>
                     </div>
                     <div
@@ -214,14 +223,18 @@ export default function ClinicDashboardPage() {
                   <CardContent className="flex items-center justify-between px-6">
                     <div>
                       <p className="text-xs font-medium text-[#64748B]">
-                        Treatment Plans
+                        {t("treatmentPlans")}
                       </p>
                       <p className="mt-1 text-2xl font-semibold text-[#16324F]">
                         <Counter value={treatments.length} immediate />
                       </p>
                       <p className="mt-0.5 text-xs text-[#64748B]">
-                        {treatments.filter((t) => t.status !== "completed" && t.status !== "cancelled").length}{" "}
-                        active
+                        {t("activeCount", {
+                          count: treatments.filter(
+                            (tr) =>
+                              tr.status !== "completed" && tr.status !== "cancelled"
+                          ).length,
+                        })}
                       </p>
                     </div>
                     <div
@@ -241,13 +254,13 @@ export default function ClinicDashboardPage() {
                   <CardContent className="flex items-center justify-between px-6">
                     <div>
                       <p className="text-xs font-medium text-[#64748B]">
-                        Clinic Services
+                        {t("clinicServices")}
                       </p>
                       <p className="mt-1 text-2xl font-semibold text-[#16324F]">
                         <Counter value={services.length} immediate />
                       </p>
                       <p className="mt-0.5 text-xs text-[#64748B]">
-                        Active catalog procedures
+                        {t("activeCatalog")}
                       </p>
                     </div>
                     <div
@@ -267,32 +280,32 @@ export default function ClinicDashboardPage() {
             <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
               <CardHeader className="flex flex-row items-center justify-between px-6 pb-3">
                 <CardTitle className="text-base font-semibold text-[#16324F]">
-                  Clinic Schedule ({activeClinic?.name})
+                  {t("clinicSchedule", { name: clinicName })}
                 </CardTitle>
                 <Link
                   href="/dashboard/appointments"
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#087E8B] hover:underline"
                 >
-                  <span>View All Appointments</span>
+                  <span>{t("viewAllAppointments")}</span>
                   <ArrowRight className="size-3.5" />
                 </Link>
               </CardHeader>
               <CardContent className="overflow-x-auto px-6">
                 {appointments.length === 0 ? (
                   <p className="text-sm text-[#64748B]">
-                    No appointments scheduled yet in {activeClinic?.name}.
+                    {t("noAppointments", { name: clinicName })}
                   </p>
                 ) : (
                   <table className="w-full min-w-[680px] border-collapse text-left text-sm">
                     <thead>
                       <tr className="border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
-                        <th className="py-2.5 pr-4">Starts At</th>
-                        <th className="py-2.5 pr-4">Patient</th>
-                        <th className="py-2.5 pr-4">Service / Reason</th>
-                        <th className="py-2.5 pr-4">Dentist ID</th>
-                        <th className="py-2.5 pr-4">Status</th>
+                        <th className="py-2.5 pr-4">{t("startsAt")}</th>
+                        <th className="py-2.5 pr-4">{tCommon("patient")}</th>
+                        <th className="py-2.5 pr-4">{t("serviceReason")}</th>
+                        <th className="py-2.5 pr-4">{t("dentistId")}</th>
+                        <th className="py-2.5 pr-4">{tCommon("status")}</th>
                         {canAppointmentsWrite ? (
-                          <th className="py-2.5 text-right">Workflow</th>
+                          <th className="py-2.5 text-right">{t("workflow")}</th>
                         ) : null}
                       </tr>
                     </thead>
@@ -308,12 +321,13 @@ export default function ClinicDashboardPage() {
                             </p>
                           </td>
                           <td className="py-3 pr-4 font-medium text-[#16324F]">
-                            {patientMap.get(appt.patient) ?? `Patient #${appt.patient}`}
+                            {patientMap.get(appt.patient) ??
+                              `${tCommon("patient")} #${appt.patient}`}
                           </td>
                           <td className="py-3 pr-4 text-[#64748B]">
                             {(appt.service && serviceMap.get(appt.service)) ||
                               appt.reason ||
-                              "Consultation"}
+                              t("consultation")}
                           </td>
                           <td className="py-3 pr-4 font-mono text-xs text-[#64748B]">
                             #{appt.dentist}
@@ -339,7 +353,7 @@ export default function ClinicDashboardPage() {
                                   }
                                   className="h-8 border-[#E2E8F0] text-xs text-[#087E8B] hover:bg-[#DFF5F5]"
                                 >
-                                  Check In
+                                  {t("checkIn")}
                                 </Button>
                               ) : appt.status === "checked_in" ? (
                                 <Button
@@ -350,7 +364,7 @@ export default function ClinicDashboardPage() {
                                   }
                                   className="h-8 border-[#E2E8F0] text-xs text-[#087E8B] hover:bg-[#DFF5F5]"
                                 >
-                                  Start Chair
+                                  {t("startChair")}
                                 </Button>
                               ) : appt.status === "in_progress" ? (
                                 <Button
@@ -361,7 +375,7 @@ export default function ClinicDashboardPage() {
                                   }
                                   className="h-8 border-[#E2E8F0] text-xs text-[#087E8B] hover:bg-[#DFF5F5]"
                                 >
-                                  Complete
+                                  {t("complete")}
                                 </Button>
                               ) : (
                                 <span className="text-xs text-[#64748B]">—</span>

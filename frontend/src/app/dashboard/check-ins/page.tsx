@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { UserCheck, UserPlus } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
@@ -13,9 +14,12 @@ import { useAuth } from "@/providers/AuthProvider"
 import { clinicApiService } from "@/services/clinicApiService"
 
 export default function FrontDeskCheckInsPage() {
+  const t = useTranslations("DashboardPages.checkIns")
+  const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
+  const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
 
   const [selectedPatientId, setSelectedPatientId] = useState("")
   const [selectedApptId, setSelectedApptId] = useState("")
@@ -69,15 +73,15 @@ export default function FrontDeskCheckInsPage() {
   return (
     <ProtectedRouteGuard requiredPermission="checkins:manage" requireClinicSelection>
       <DashboardShell
-        title="Front-Desk Check-Ins & Queue"
-        subtitle={`Live clinic patient queue (/v1/appointments/queue/) for ${activeClinic?.name ?? "Clinic"}`}
+        title={t("title")}
+        subtitle={t("subtitle", { name: clinicName })}
       >
         <div className="space-y-6">
           <Card className="rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0">
             <CardHeader className="px-6 pb-2">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[#16324F]">
                 <UserPlus className="size-4 text-[#087E8B]" />
-                <span>Add Walk-In or Appointment to Queue</span>
+                <span>{t("addCardTitle")}</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="px-6">
@@ -87,7 +91,7 @@ export default function FrontDeskCheckInsPage() {
               >
                 <div className="flex-1 space-y-1">
                   <label htmlFor="q-pat" className="text-xs font-medium text-[#64748B]">
-                    Patient *
+                    {t("patientRequired")}
                   </label>
                   <select
                     id="q-pat"
@@ -96,7 +100,7 @@ export default function FrontDeskCheckInsPage() {
                     required
                     className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
                   >
-                    <option value="">Select patient...</option>
+                    <option value="">{tCommon("selectPatient")}</option>
                     {patients.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.first_name} {p.last_name} ({p.patient_code})
@@ -106,7 +110,7 @@ export default function FrontDeskCheckInsPage() {
                 </div>
                 <div className="flex-1 space-y-1">
                   <label htmlFor="q-appt" className="text-xs font-medium text-[#64748B]">
-                    Linked Appointment (optional)
+                    {t("linkedApptLabel")}
                   </label>
                   <select
                     id="q-appt"
@@ -114,10 +118,10 @@ export default function FrontDeskCheckInsPage() {
                     onChange={(e) => setSelectedApptId(e.target.value)}
                     className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
                   >
-                    <option value="">Walk-in / No appointment</option>
+                    <option value="">{t("walkInOption")}</option>
                     {appointments.map((a) => (
                       <option key={a.id} value={a.id}>
-                        #{a.id} · {patientMap.get(a.patient) ?? `Patient #${a.patient}`} (
+                        #{a.id} · {patientMap.get(a.patient) ?? `${tCommon("patient")} #${a.patient}`} (
                         {a.status})
                       </option>
                     ))}
@@ -127,7 +131,7 @@ export default function FrontDeskCheckInsPage() {
                   type="submit"
                   className="h-9 bg-[#087E8B] px-4 text-xs text-white hover:bg-[#087E8B]/90"
                 >
-                  Add to Queue
+                  {t("addQueueBtn")}
                 </Button>
               </form>
             </CardContent>
@@ -137,21 +141,21 @@ export default function FrontDeskCheckInsPage() {
             <CardHeader className="px-6 pb-3">
               <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
                 <UserCheck className="size-4 text-[#087E8B]" />
-                <span>Clinic Queue ({queueEntries.length})</span>
+                <span>{t("todaysQueue", { count: queueEntries.length })}</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="overflow-x-auto px-6">
               {queueEntries.length === 0 ? (
-                <p className="text-sm text-[#64748B]">No entries in queue.</p>
+                <p className="text-sm text-[#64748B]">{t("emptyQueue")}</p>
               ) : (
                 <table className="w-full min-w-[680px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
-                      <th className="py-2.5 pr-4">Queue #</th>
-                      <th className="py-2.5 pr-4">Patient</th>
-                      <th className="py-2.5 pr-4">Date</th>
-                      <th className="py-2.5 pr-4">Status</th>
-                      <th className="py-2.5 text-right">Actions</th>
+                      <th className="py-2.5 pr-4">{t("queueNum")}</th>
+                      <th className="py-2.5 pr-4">{tCommon("patient")}</th>
+                      <th className="py-2.5 pr-4">{tCommon("date")}</th>
+                      <th className="py-2.5 pr-4">{tCommon("status")}</th>
+                      <th className="py-2.5 text-right">{tCommon("actions")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0]">
@@ -161,7 +165,8 @@ export default function FrontDeskCheckInsPage() {
                           #{entry.queue_number}
                         </td>
                         <td className="py-3 pr-4 font-semibold text-[#16324F]">
-                          {patientMap.get(entry.patient) ?? `Patient #${entry.patient}`}
+                          {patientMap.get(entry.patient) ??
+                            `${tCommon("patient")} #${entry.patient}`}
                         </td>
                         <td className="py-3 pr-4 text-xs text-[#64748B]">
                           {entry.queue_date}
@@ -177,7 +182,7 @@ export default function FrontDeskCheckInsPage() {
                               onClick={() => void handleQueueAction(entry.id, "check-in")}
                               className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#087E8B]"
                             >
-                              Check In
+                              {t("checkIn")}
                             </Button>
                             <Button
                               type="button"
@@ -185,7 +190,7 @@ export default function FrontDeskCheckInsPage() {
                               onClick={() => void handleQueueAction(entry.id, "call")}
                               className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#087E8B]"
                             >
-                              Call
+                              {t("call")}
                             </Button>
                             <Button
                               type="button"
@@ -193,7 +198,7 @@ export default function FrontDeskCheckInsPage() {
                               onClick={() => void handleQueueAction(entry.id, "complete")}
                               className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#16324F]"
                             >
-                              Done
+                              {t("done")}
                             </Button>
                             <Button
                               type="button"
@@ -201,7 +206,7 @@ export default function FrontDeskCheckInsPage() {
                               onClick={() => void handleQueueAction(entry.id, "leave")}
                               className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#64748B]"
                             >
-                              Left
+                              {t("left")}
                             </Button>
                           </div>
                         </td>

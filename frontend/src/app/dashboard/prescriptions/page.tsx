@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Pill } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
@@ -22,9 +23,12 @@ import { useAuth } from "@/providers/AuthProvider"
 import { clinicApiService } from "@/services/clinicApiService"
 
 export default function PrescriptionsPage() {
+  const t = useTranslations("DashboardPages.prescriptions")
+  const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
+  const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
   const canWrite = hasPermission(session?.activeRole, "prescriptions:write", activeClinic)
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -89,8 +93,8 @@ export default function PrescriptionsPage() {
       requireClinicSelection
     >
       <DashboardShell
-        title="Prescriptions"
-        subtitle={`Issued prescriptions (/v1/records/prescriptions/) for ${activeClinic?.name ?? "Clinic"}`}
+        title={t("title")}
+        subtitle={t("subtitle", { name: clinicName })}
         actions={
           canWrite ? (
             <Button
@@ -103,7 +107,7 @@ export default function PrescriptionsPage() {
               className="h-9 bg-[#087E8B] px-4 text-xs font-medium text-white hover:bg-[#087E8B]/90"
             >
               <Pill className="size-4" />
-              <span>Issue Prescription</span>
+              <span>{t("issueBtn")}</span>
             </Button>
           ) : null
         }
@@ -112,12 +116,12 @@ export default function PrescriptionsPage() {
           <CardHeader className="px-6 pb-3">
             <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
               <Pill className="size-4 text-[#087E8B]" />
-              <span>Clinic Prescriptions ({prescriptions.length})</span>
+              <span>{t("listTitle", { count: prescriptions.length })}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 px-6">
             {prescriptions.length === 0 ? (
-              <p className="text-sm text-[#64748B]">No prescriptions issued yet.</p>
+              <p className="text-sm text-[#64748B]">{t("empty")}</p>
             ) : (
               prescriptions.map((rx) => (
                 <div
@@ -126,10 +130,14 @@ export default function PrescriptionsPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-[#16324F]">
-                      {patientMap.get(rx.patient) ?? `Patient #${rx.patient}`}
+                      {patientMap.get(rx.patient) ??
+                        `${tCommon("patient")} #${rx.patient}`}
                     </span>
                     <span className="text-xs text-[#64748B]">
-                      Issued {rx.issued_on} · Dentist #{rx.dentist}
+                      {t("issuedMeta", {
+                        date: rx.issued_on,
+                        dentist: rx.dentist,
+                      })}
                     </span>
                   </div>
                   {rx.items.length > 0 ? (
@@ -157,16 +165,16 @@ export default function PrescriptionsPage() {
           <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Issue Prescription
+                {t("dialogTitle")}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Creates a prescription via `POST /v1/records/prescriptions/`.
+                {t("dialogDesc")}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreatePrescription} className="mt-2 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="rx-pat">Patient *</Label>
+                  <Label htmlFor="rx-pat">{t("patientRequired")}</Label>
                   <select
                     id="rx-pat"
                     value={patientId}
@@ -174,7 +182,7 @@ export default function PrescriptionsPage() {
                     required
                     className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
                   >
-                    <option value="">Select patient...</option>
+                    <option value="">{tCommon("selectPatient")}</option>
                     {patients.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.first_name} {p.last_name}
@@ -183,7 +191,7 @@ export default function PrescriptionsPage() {
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="rx-den">Dentist ID *</Label>
+                  <Label htmlFor="rx-den">{t("dentistIdRequired")}</Label>
                   <Input
                     id="rx-den"
                     type="number"
@@ -194,7 +202,7 @@ export default function PrescriptionsPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="rx-med">Medicine Name *</Label>
+                <Label htmlFor="rx-med">{t("medicineRequired")}</Label>
                 <Input
                   id="rx-med"
                   value={medicineName}
@@ -205,17 +213,17 @@ export default function PrescriptionsPage() {
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="rx-dos">Dosage *</Label>
+                  <Label htmlFor="rx-dos">{t("dosageRequired")}</Label>
                   <Input
                     id="rx-dos"
                     value={dosage}
                     onChange={(e) => setDosage(e.target.value)}
-                    placeholder="1 cap"
+                    placeholder={t("dosagePlaceholder")}
                     required
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="rx-freq">Frequency</Label>
+                  <Label htmlFor="rx-freq">{t("frequencyLabel")}</Label>
                   <Input
                     id="rx-freq"
                     value={frequency}
@@ -224,17 +232,17 @@ export default function PrescriptionsPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="rx-dur">Duration</Label>
+                  <Label htmlFor="rx-dur">{t("durationLabel")}</Label>
                   <Input
                     id="rx-dur"
                     value={duration}
                     onChange={(e) => setDuration(e.target.value)}
-                    placeholder="7 days"
+                    placeholder={t("durationPlaceholder")}
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="rx-inst">Instructions / Notes</Label>
+                <Label htmlFor="rx-inst">{t("instructionsLabel")}</Label>
                 <Input
                   id="rx-inst"
                   value={instructions}
@@ -247,13 +255,13 @@ export default function PrescriptionsPage() {
                   variant="outline"
                   onClick={() => setDialogOpen(false)}
                 >
-                  Cancel
+                  {tCommon("cancel")}
                 </Button>
                 <Button
                   type="submit"
                   className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
                 >
-                  Issue Rx
+                  {t("submitRxBtn")}
                 </Button>
               </div>
             </form>

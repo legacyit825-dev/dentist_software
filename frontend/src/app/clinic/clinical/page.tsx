@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { FilePlus2, Layers } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
@@ -24,9 +25,12 @@ import { useAuth } from "@/providers/AuthProvider"
 import { clinicApiService } from "@/services/clinicApiService"
 
 export default function ClinicClinicalRecordsPage() {
+  const t = useTranslations("DashboardPages.clinical")
+  const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
+  const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
   const canWrite = hasPermission(session?.activeRole, "clinical:write", activeClinic)
 
   const [visitDialogOpen, setVisitDialogOpen] = useState(false)
@@ -106,8 +110,8 @@ export default function ClinicClinicalRecordsPage() {
   return (
     <ProtectedRouteGuard requiredPermission="clinical:read" requireClinicSelection>
       <DashboardShell
-        title="Dental Records & Clinical Visits"
-        subtitle={`Visits and tooth chart records (/v1/records/) for ${activeClinic?.name ?? "Clinic"}`}
+        title={t("title")}
+        subtitle={t("subtitle", { name: clinicName })}
         actions={
           canWrite ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -122,7 +126,7 @@ export default function ClinicClinicalRecordsPage() {
                 className="h-9 border-[#087E8B] bg-white px-3.5 text-xs font-medium text-[#087E8B] hover:bg-[#DFF5F5]"
               >
                 <FilePlus2 className="size-4" />
-                <span>Log Visit</span>
+                <span>{t("logVisitBtn")}</span>
               </Button>
               <Button
                 type="button"
@@ -133,7 +137,7 @@ export default function ClinicClinicalRecordsPage() {
                 className="h-9 bg-[#087E8B] px-3.5 text-xs font-medium text-white hover:bg-[#087E8B]/90"
               >
                 <Layers className="size-4" />
-                <span>Add Tooth Record</span>
+                <span>{t("addToothBtn")}</span>
               </Button>
             </div>
           ) : null
@@ -143,12 +147,12 @@ export default function ClinicClinicalRecordsPage() {
           <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
             <CardHeader className="px-6 pb-3">
               <CardTitle className="text-base font-semibold text-[#16324F]">
-                Clinical Visits ({visits.length})
+                {t("visitsTitle", { count: visits.length })}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 px-6">
               {visits.length === 0 ? (
-                <p className="text-sm text-[#64748B]">No clinical visits logged yet.</p>
+                <p className="text-sm text-[#64748B]">{t("noVisits")}</p>
               ) : (
                 visits.map((v) => (
                   <div
@@ -157,20 +161,24 @@ export default function ClinicClinicalRecordsPage() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-[#16324F]">
-                        {patientMap.get(v.patient) ?? `Patient #${v.patient}`}
+                        {patientMap.get(v.patient) ??
+                          `${tCommon("patient")} #${v.patient}`}
                       </span>
                       <span className="text-xs text-[#64748B]">
-                        {v.visit_date} · Dentist #{v.dentist}
+                        {t("dentistMeta", {
+                          date: v.visit_date,
+                          dentist: v.dentist,
+                        })}
                       </span>
                     </div>
                     {v.chief_complaint ? (
                       <p className="mt-1.5 text-xs text-[#16324F]">
-                        Complaint: {v.chief_complaint}
+                        {t("complaintPrefix")} {v.chief_complaint}
                       </p>
                     ) : null}
                     {v.diagnosis ? (
                       <p className="mt-1 text-xs font-medium text-[#087E8B]">
-                        Diagnosis: {v.diagnosis}
+                        {t("diagnosisPrefix")} {v.diagnosis}
                       </p>
                     ) : null}
                     {v.notes ? (
@@ -185,12 +193,12 @@ export default function ClinicClinicalRecordsPage() {
           <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
             <CardHeader className="px-6 pb-3">
               <CardTitle className="text-base font-semibold text-[#16324F]">
-                Tooth Chart Records ({toothRecords.length})
+                {t("toothRecordsTitle", { count: toothRecords.length })}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 px-6">
               {toothRecords.length === 0 ? (
-                <p className="text-sm text-[#64748B]">No tooth records yet.</p>
+                <p className="text-sm text-[#64748B]">{t("noToothRecords")}</p>
               ) : (
                 toothRecords.map((tr) => (
                   <div
@@ -200,9 +208,10 @@ export default function ClinicClinicalRecordsPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold text-[#16324F]">
-                          {patientMap.get(tr.patient) ?? `Patient #${tr.patient}`}
+                          {patientMap.get(tr.patient) ??
+                            `${tCommon("patient")} #${tr.patient}`}
                         </span>
-                        <Badge>Tooth #{tr.tooth_number}</Badge>
+                        <Badge>{t("toothBadge", { num: tr.tooth_number })}</Badge>
                         {tr.surface ? (
                           <Badge variant="outline">{tr.surface}</Badge>
                         ) : null}
@@ -226,15 +235,15 @@ export default function ClinicClinicalRecordsPage() {
           <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Record Clinical Visit
+                {t("logVisitTitle")}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Saves directly via `POST /v1/records/visits/`.
+                {t("logVisitDesc")}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreateVisit} className="mt-2 space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="vis-pat">Patient *</Label>
+                <Label htmlFor="vis-pat">{t("patientRequired")}</Label>
                 <select
                   id="vis-pat"
                   value={visitPatientId}
@@ -242,7 +251,7 @@ export default function ClinicClinicalRecordsPage() {
                   required
                   className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
                 >
-                  <option value="">Select patient...</option>
+                  <option value="">{tCommon("selectPatient")}</option>
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.first_name} {p.last_name}
@@ -252,7 +261,7 @@ export default function ClinicClinicalRecordsPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="vis-den">Dentist User ID *</Label>
+                  <Label htmlFor="vis-den">{t("dentistIdRequired")}</Label>
                   <Input
                     id="vis-den"
                     type="number"
@@ -262,7 +271,7 @@ export default function ClinicClinicalRecordsPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="vis-date">Visit Date *</Label>
+                  <Label htmlFor="vis-date">{t("visitDateRequired")}</Label>
                   <Input
                     id="vis-date"
                     type="date"
@@ -273,7 +282,7 @@ export default function ClinicClinicalRecordsPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="vis-cc">Chief Complaint</Label>
+                <Label htmlFor="vis-cc">{t("chiefComplaint")}</Label>
                 <Input
                   id="vis-cc"
                   value={chiefComplaint}
@@ -281,7 +290,7 @@ export default function ClinicClinicalRecordsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="vis-dx">Diagnosis</Label>
+                <Label htmlFor="vis-dx">{t("diagnosisLabel")}</Label>
                 <Input
                   id="vis-dx"
                   value={diagnosis}
@@ -289,7 +298,7 @@ export default function ClinicClinicalRecordsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="vis-notes">Clinical Notes</Label>
+                <Label htmlFor="vis-notes">{t("clinicalNotesLabel")}</Label>
                 <Textarea
                   id="vis-notes"
                   rows={3}
@@ -303,13 +312,13 @@ export default function ClinicClinicalRecordsPage() {
                   variant="outline"
                   onClick={() => setVisitDialogOpen(false)}
                 >
-                  Cancel
+                  {tCommon("cancel")}
                 </Button>
                 <Button
                   type="submit"
                   className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
                 >
-                  Save Visit
+                  {t("saveVisitBtn")}
                 </Button>
               </div>
             </form>
@@ -321,15 +330,15 @@ export default function ClinicClinicalRecordsPage() {
           <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Add Tooth Record
+                {t("addToothTitle")}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Saves directly via `POST /v1/records/tooth-records/`.
+                {t("addToothDesc")}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreateToothRecord} className="mt-2 space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="tr-pat">Patient *</Label>
+                <Label htmlFor="tr-pat">{t("patientRequired")}</Label>
                 <select
                   id="tr-pat"
                   value={toothPatientId}
@@ -337,7 +346,7 @@ export default function ClinicClinicalRecordsPage() {
                   required
                   className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
                 >
-                  <option value="">Select patient...</option>
+                  <option value="">{tCommon("selectPatient")}</option>
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.first_name} {p.last_name}
@@ -347,7 +356,7 @@ export default function ClinicClinicalRecordsPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="tr-num">Tooth # *</Label>
+                  <Label htmlFor="tr-num">{t("toothRequired")}</Label>
                   <Input
                     id="tr-num"
                     value={toothNumber}
@@ -357,7 +366,7 @@ export default function ClinicClinicalRecordsPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="tr-surf">Surface</Label>
+                  <Label htmlFor="tr-surf">{t("surfaceLabel")}</Label>
                   <Input
                     id="tr-surf"
                     value={surface}
@@ -367,17 +376,17 @@ export default function ClinicClinicalRecordsPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="tr-cond">Condition *</Label>
+                <Label htmlFor="tr-cond">{t("conditionRequired")}</Label>
                 <Input
                   id="tr-cond"
                   value={condition}
                   onChange={(e) => setCondition(e.target.value)}
-                  placeholder="Caries / Crown intact"
+                  placeholder={t("conditionPlaceholder")}
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="tr-notes">Notes</Label>
+                <Label htmlFor="tr-notes">{tCommon("notes")}</Label>
                 <Textarea
                   id="tr-notes"
                   rows={2}
@@ -391,13 +400,13 @@ export default function ClinicClinicalRecordsPage() {
                   variant="outline"
                   onClick={() => setToothDialogOpen(false)}
                 >
-                  Cancel
+                  {tCommon("cancel")}
                 </Button>
                 <Button
                   type="submit"
                   className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
                 >
-                  Save Record
+                  {t("saveRecordBtn")}
                 </Button>
               </div>
             </form>

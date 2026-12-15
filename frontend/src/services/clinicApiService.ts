@@ -490,18 +490,75 @@ export const clinicApiService = {
   },
 
   // Billing (Invoices & Payments)
-  async getInvoices(): Promise<DjangoInvoiceDto[]> {
+  async getInvoices(params?: {
+    status?: string
+    patient?: number
+    visit?: number
+    search?: string
+    from?: string
+    to?: string
+    ordering?: string
+  }): Promise<DjangoInvoiceDto[]> {
     const res = await apiClient.get<
       PaginatedResponse<DjangoInvoiceDto> | DjangoInvoiceDto[]
-    >("/billing")
+    >("/billing", { params })
     return unwrapPaginated(res.data)
   },
 
-  async getPayments(invoiceId?: number): Promise<DjangoPaymentDto[]> {
-    const query = invoiceId ? `?invoice=${invoiceId}` : ""
+  async getInvoice(invoiceId: number): Promise<DjangoInvoiceDto> {
+    const res = await apiClient.get<DjangoInvoiceDto>(`/billing/${invoiceId}`)
+    return res.data
+  },
+
+  async createInvoice(
+    input: DjangoCreateInvoiceInput
+  ): Promise<DjangoInvoiceDto> {
+    const res = await apiClient.post<DjangoInvoiceDto>("/billing", input)
+    return res.data
+  },
+
+  async updateInvoice(
+    invoiceId: number,
+    updates: DjangoUpdateInvoiceInput
+  ): Promise<DjangoInvoiceDto> {
+    const res = await apiClient.patch<DjangoInvoiceDto>(
+      `/billing/${invoiceId}`,
+      updates
+    )
+    return res.data
+  },
+
+  async issueInvoice(invoiceId: number): Promise<DjangoInvoiceDto> {
+    const res = await apiClient.post<DjangoInvoiceDto>(
+      `/billing/${invoiceId}/issue`
+    )
+    return res.data
+  },
+
+  async cancelInvoice(invoiceId: number): Promise<DjangoInvoiceDto> {
+    const res = await apiClient.post<DjangoInvoiceDto>(
+      `/billing/${invoiceId}/cancel`
+    )
+    return res.data
+  },
+
+  async getPayments(
+    paramsOrInvoiceId?:
+      | number
+      | {
+          invoice?: number
+          status?: string
+          method?: string
+          ordering?: string
+        }
+  ): Promise<DjangoPaymentDto[]> {
+    const params =
+      typeof paramsOrInvoiceId === "number"
+        ? { invoice: paramsOrInvoiceId }
+        : paramsOrInvoiceId
     const res = await apiClient.get<
       PaginatedResponse<DjangoPaymentDto> | DjangoPaymentDto[]
-    >(`/billing/payments${query}`)
+    >("/billing/payments", { params })
     return unwrapPaginated(res.data)
   },
 
@@ -510,9 +567,24 @@ export const clinicApiService = {
     amount: string
     method: DjangoPaymentMethod
     reference?: string
+    paid_at?: string
     notes?: string
   }): Promise<DjangoPaymentDto> {
     const res = await apiClient.post<DjangoPaymentDto>("/billing/payments", input)
+    return res.data
+  },
+
+  async voidPayment(paymentId: number): Promise<DjangoPaymentDto> {
+    const res = await apiClient.post<DjangoPaymentDto>(
+      `/billing/payments/${paymentId}/void`
+    )
+    return res.data
+  },
+
+  async refundPayment(paymentId: number): Promise<DjangoPaymentDto> {
+    const res = await apiClient.post<DjangoPaymentDto>(
+      `/billing/payments/${paymentId}/refund`
+    )
     return res.data
   },
 
@@ -585,6 +657,36 @@ export const clinicApiService = {
   },
 }
 
+export type DjangoInvoiceStatus =
+  | "draft"
+  | "issued"
+  | "partially_paid"
+  | "paid"
+  | "overdue"
+  | "cancelled"
+  | "refunded"
+
+export interface DjangoInvoiceItemInput {
+  treatment?: number | null
+  service?: number | null
+  description?: string
+  quantity?: number
+  unit_price?: string
+}
+
+export interface DjangoCreateInvoiceInput {
+  patient: number
+  visit?: number | null
+  issued_on?: string
+  due_on?: string | null
+  discount?: string
+  tax?: string
+  notes?: string
+  items?: DjangoInvoiceItemInput[]
+}
+
+export type DjangoUpdateInvoiceInput = Partial<DjangoCreateInvoiceInput>
+
 export interface DjangoInvoiceItemDto {
   id: number
   treatment: number | null
@@ -611,14 +713,21 @@ export interface DjangoInvoiceDto {
   total: string
   paid_amount: string
   balance: string
-  status: string
+  status: DjangoInvoiceStatus | string
   notes: string
   items: DjangoInvoiceItemDto[]
   created_at: string
   updated_at: string
 }
 
-export type DjangoPaymentMethod = "cash" | "card" | "bank_transfer" | "insurance" | "other"
+export type DjangoPaymentMethod =
+  | "cash"
+  | "card"
+  | "bank_transfer"
+  | "mobile_wallet"
+  | "other"
+
+export type DjangoPaymentStatus = "completed" | "refunded" | "void"
 
 export interface DjangoPaymentDto {
   id: number
@@ -628,7 +737,7 @@ export interface DjangoPaymentDto {
   amount: string
   method: DjangoPaymentMethod
   reference: string
-  status: string
+  status: DjangoPaymentStatus | string
   paid_at: string
   received_by: number | null
   notes: string

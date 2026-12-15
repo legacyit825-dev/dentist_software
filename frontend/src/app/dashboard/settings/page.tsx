@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { Info, Settings } from "lucide-react"
+import { Settings } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
@@ -12,7 +13,10 @@ import { Label } from "@/components/ui/label"
 import { useAuth } from "@/providers/AuthProvider"
 
 export default function ClinicSettingsPage() {
+  const t = useTranslations("DashboardPages.settings")
+  const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic, updateProfile } = useAuth()
+  const clinicNameFallback = activeClinic?.name ?? tCommon("clinicFallback")
 
   const [fullName, setFullName] = useState(session?.fullName ?? "")
   const [phone, setPhone] = useState(session?.phone ?? "")
@@ -34,10 +38,10 @@ export default function ClinicSettingsPage() {
         specialization: specialization.trim(),
         license_number: licenseNumber.trim(),
       })
-      setNotice("Saved administrator profile via PATCH /v1/users/auth/me/.")
+      setNotice(t("savedNotice"))
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Could not update user profile."
+        err instanceof Error ? err.message : t("saveError")
       )
     } finally {
       setSaving(false)
@@ -51,22 +55,10 @@ export default function ClinicSettingsPage() {
       requireClinicSelection
     >
       <DashboardShell
-        title="Clinic Settings & Admin Profile"
-        subtitle={`Workspace details for ${activeClinic?.name ?? "Clinic"}`}
+        title={t("title")}
+        subtitle={t("subtitle", { name: clinicNameFallback })}
       >
         <div className="space-y-6">
-          <div className="flex items-start gap-3 rounded-xl border border-[#087E8B]/25 bg-[#DFF5F5]/60 p-4 text-xs leading-relaxed text-[#16324F]">
-            <Info className="mt-0.5 size-4 shrink-0 text-[#087E8B]" />
-            <div>
-              <strong>Clinic Update Endpoint Pending:</strong> Updating your personal
-              admin profile below calls the real{" "}
-              <code className="font-mono">PATCH /v1/users/auth/me/</code> Django
-              endpoint. Editing clinic-wide metadata requires exposing{" "}
-              <code className="font-mono">GET/PATCH /v1/clinics/</code> in{" "}
-              <code className="font-mono">backend/apps/clinics/router.py</code>.
-            </div>
-          </div>
-
           {notice ? (
             <div className="rounded-lg border border-[#087E8B]/30 bg-[#DFF5F5] px-4 py-2.5 text-xs font-medium text-[#16324F]">
               {notice}
@@ -84,13 +76,13 @@ export default function ClinicSettingsPage() {
               <CardHeader className="px-6 pb-3">
                 <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
                   <Settings className="size-4 text-[#087E8B]" />
-                  <span>My Admin Profile (`/v1/users/auth/me/`)</span>
+                  <span>{t("profileCardTitle")}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-6">
                 <form onSubmit={handleSaveProfile} className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="set-name">Full Name</Label>
+                    <Label htmlFor="set-name">{t("fullName")}</Label>
                     <Input
                       id="set-name"
                       value={fullName}
@@ -99,7 +91,7 @@ export default function ClinicSettingsPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="set-phone">Phone Number</Label>
+                    <Label htmlFor="set-phone">{t("phone")}</Label>
                     <Input
                       id="set-phone"
                       value={phone}
@@ -108,7 +100,7 @@ export default function ClinicSettingsPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label htmlFor="set-spec">Specialization</Label>
+                      <Label htmlFor="set-spec">{t("specialization")}</Label>
                       <Input
                         id="set-spec"
                         value={specialization}
@@ -116,7 +108,7 @@ export default function ClinicSettingsPage() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="set-lic">License Number</Label>
+                      <Label htmlFor="set-lic">{t("licenseNumber")}</Label>
                       <Input
                         id="set-lic"
                         value={licenseNumber}
@@ -130,7 +122,7 @@ export default function ClinicSettingsPage() {
                       disabled={saving}
                       className="bg-[#087E8B] px-5 text-white hover:bg-[#087E8B]/90"
                     >
-                      {saving ? "Saving..." : "Update Profile"}
+                      {saving ? tCommon("saving") : t("updateProfile")}
                     </Button>
                   </div>
                 </form>
@@ -140,18 +132,18 @@ export default function ClinicSettingsPage() {
             <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
               <CardHeader className="px-6 pb-3">
                 <CardTitle className="text-base font-semibold text-[#16324F]">
-                  Attached Django Clinic Workspace
+                  {t("workspaceCardTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 px-6 text-sm">
                 <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                  <p className="text-xs text-[#64748B]">Clinic Name</p>
+                  <p className="text-xs text-[#64748B]">{t("clinicName")}</p>
                   <p className="font-semibold text-[#16324F]">
                     {activeClinic?.name ?? "—"}
                   </p>
                 </div>
                 <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                  <p className="text-xs text-[#64748B]">Clinic ID &amp; Slug</p>
+                  <p className="text-xs text-[#64748B]">{t("clinicIdSlug")}</p>
                   <p className="font-mono text-xs font-medium text-[#087E8B]">
                     #{activeClinic?.id} · {activeClinic?.slug}
                   </p>

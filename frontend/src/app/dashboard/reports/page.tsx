@@ -9,6 +9,7 @@ import {
   Stethoscope,
   Users,
 } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Counter } from "@/components/animations/Counter"
 import { InteractiveCard } from "@/components/animations/InteractiveCard"
@@ -20,8 +21,11 @@ import { useAuth } from "@/providers/AuthProvider"
 import { clinicApiService } from "@/services/clinicApiService"
 
 export default function ClinicReportsPage() {
+  const t = useTranslations("DashboardPages.reports")
+  const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const clinicId = activeClinic?.id ?? ""
+  const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
 
   const { data: summary } = useQuery({
     queryKey: ["clinic", clinicId, "dashboard-summary"],
@@ -69,8 +73,8 @@ export default function ClinicReportsPage() {
       requireClinicSelection
     >
       <DashboardShell
-        title="Clinic Reports & Analytics"
-        subtitle={`Live clinical and financial counts for ${activeClinic?.name ?? "Clinic"}`}
+        title={t("title")}
+        subtitle={t("subtitle", { name: clinicName })}
       >
         <div className="space-y-6">
           <StaggerGroup
@@ -82,7 +86,9 @@ export default function ClinicReportsPage() {
               <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
                 <CardContent className="flex items-center justify-between px-6">
                   <div>
-                    <p className="text-xs font-medium text-[#64748B]">Patients</p>
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {t("patients")}
+                    </p>
                     <p className="mt-1 text-2xl font-semibold text-[#16324F]">
                       <Counter
                         value={summary?.total_active_patients ?? patients.length}
@@ -90,7 +96,9 @@ export default function ClinicReportsPage() {
                       />
                     </p>
                     <p className="mt-0.5 text-xs text-[#64748B]">
-                      {patients.filter((p) => p.is_active).length} active in clinic
+                      {t("activeInClinic", {
+                        count: patients.filter((p) => p.is_active).length,
+                      })}
                     </p>
                   </div>
                   <div
@@ -107,12 +115,17 @@ export default function ClinicReportsPage() {
               <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
                 <CardContent className="flex items-center justify-between px-6">
                   <div>
-                    <p className="text-xs font-medium text-[#64748B]">Appointments</p>
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {t("appointments")}
+                    </p>
                     <p className="mt-1 text-2xl font-semibold text-[#16324F]">
                       <Counter value={appointments.length} immediate />
                     </p>
                     <p className="mt-0.5 text-xs text-[#64748B]">
-                      {completedAppts} completed · {cancelledAppts} cancelled
+                      {t("apptSummary", {
+                        completed: completedAppts,
+                        cancelled: cancelledAppts,
+                      })}
                     </p>
                   </div>
                   <div
@@ -129,12 +142,14 @@ export default function ClinicReportsPage() {
               <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
                 <CardContent className="flex items-center justify-between px-6">
                   <div>
-                    <p className="text-xs font-medium text-[#64748B]">Treatments</p>
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {t("treatments")}
+                    </p>
                     <p className="mt-1 text-2xl font-semibold text-[#087E8B]">
                       <Counter value={treatments.length} immediate />
                     </p>
                     <p className="mt-0.5 text-xs text-[#64748B]">
-                      {completedTreatments} completed
+                      {t("completedCount", { count: completedTreatments })}
                     </p>
                   </div>
                   <div
@@ -151,12 +166,16 @@ export default function ClinicReportsPage() {
               <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
                 <CardContent className="flex items-center justify-between px-6">
                   <div>
-                    <p className="text-xs font-medium text-[#64748B]">Catalog Services</p>
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {t("catalogServices")}
+                    </p>
                     <p className="mt-1 text-2xl font-semibold text-[#16324F]">
                       <Counter value={services.length} immediate />
                     </p>
                     <p className="mt-0.5 text-xs text-[#64748B]">
-                      {services.filter((s) => s.is_active).length} active
+                      {t("activeCount", {
+                        count: services.filter((s) => s.is_active).length,
+                      })}
                     </p>
                   </div>
                   <div
@@ -175,12 +194,12 @@ export default function ClinicReportsPage() {
               <CardHeader className="px-6 pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[#16324F]">
                   <DollarSign className="size-4 text-[#087E8B]" />
-                  <span>Revenue Summary (Live `/v1/dashboard/summary/`)</span>
+                  <span>{t("revenueTitle")}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-2 gap-4 px-6 pt-2 text-xs">
                 <div>
-                  <p className="text-[#64748B]">Collected This Month</p>
+                  <p className="text-[#64748B]">{t("collectedMonth")}</p>
                   <p className="mt-1 text-xl font-semibold text-[#087E8B]">
                     <Counter
                       value={revenueMonthNum}
@@ -191,7 +210,7 @@ export default function ClinicReportsPage() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#64748B]">Outstanding Balance</p>
+                  <p className="text-[#64748B]">{t("outstanding")}</p>
                   <p className="mt-1 text-xl font-semibold text-[#16324F]">
                     <Counter
                       value={outstandingNum}
@@ -208,24 +227,24 @@ export default function ClinicReportsPage() {
               <CardHeader className="px-6 pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[#16324F]">
                   <Receipt className="size-4 text-[#087E8B]" />
-                  <span>Daily Operational Metrics</span>
+                  <span>{t("dailyOpsTitle")}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-3 gap-3 px-6 pt-2 text-xs">
                 <div>
-                  <p className="text-[#64748B]">Today Appts</p>
+                  <p className="text-[#64748B]">{t("todayAppts")}</p>
                   <p className="mt-1 text-lg font-semibold text-[#16324F]">
                     {summary?.appointments_today ?? 0}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#64748B]">Seen Today</p>
+                  <p className="text-[#64748B]">{t("seenToday")}</p>
                   <p className="mt-1 text-lg font-semibold text-[#16324F]">
                     {summary?.patients_seen_today ?? 0}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#64748B]">Waiting Queue</p>
+                  <p className="text-[#64748B]">{t("waitingQueue")}</p>
                   <p className="mt-1 text-lg font-semibold text-[#087E8B]">
                     {summary?.queue_waiting ?? 0}
                   </p>

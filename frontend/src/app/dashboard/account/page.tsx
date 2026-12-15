@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { Eye, EyeOff, KeyRound, User } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
@@ -17,6 +18,9 @@ import { ApiRequestError } from "@/lib/apiClient"
 import { useAuth } from "@/providers/AuthProvider"
 
 export default function AccountSecurityPage() {
+  const t = useTranslations("DashboardPages.account")
+  const tCommon = useTranslations("DashboardPages.common")
+  const tAuth = useTranslations("AuthCommon")
   const router = useRouter()
   const { session, activeClinic } = useAuth()
   const updateProfileMutation = useUpdateProfile()
@@ -44,7 +48,7 @@ export default function AccountSecurityPage() {
       specialization: specialization.trim(),
       license_number: licenseNumber.trim(),
     })
-    setProfileNotice("Account profile updated via PATCH /v1/users/auth/me/.")
+    setProfileNotice(t("profileUpdated"))
   }
 
   async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
@@ -52,15 +56,15 @@ export default function AccountSecurityPage() {
     if (changePasswordMutation.isPending) return
 
     if (!currentPassword || !newPassword) {
-      setPasswordValidationError("Please fill in your current and new passwords.")
+      setPasswordValidationError(t("errMissingPasswords"))
       return
     }
     if (newPassword.length < 8) {
-      setPasswordValidationError("New password must be at least 8 characters long.")
+      setPasswordValidationError(t("errMinChars"))
       return
     }
     if (newPassword !== confirmPassword) {
-      setPasswordValidationError("New passwords do not match.")
+      setPasswordValidationError(t("errMismatch"))
       return
     }
 
@@ -96,8 +100,8 @@ export default function AccountSecurityPage() {
   return (
     <ProtectedRouteGuard allowedRoles={SUPPORTED_ROLES} requireClinicSelection>
       <DashboardShell
-        title="My Account & Password"
-        subtitle={`Profile and credentials for ${session?.email ?? "Authenticated User"}`}
+        title={t("title")}
+        subtitle={t("subtitle", { email: session?.email ?? "" })}
       >
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Profile Card */}
@@ -106,7 +110,7 @@ export default function AccountSecurityPage() {
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
                   <User className="size-4 text-[#087E8B]" />
-                  <span>Personal Profile</span>
+                  <span>{t("personalProfile")}</span>
                 </CardTitle>
                 {activeClinic ? (
                   <Badge variant="outline">{activeClinic.name}</Badge>
@@ -133,7 +137,7 @@ export default function AccountSecurityPage() {
 
               <form onSubmit={handleProfileSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="acc-name">Full Name</Label>
+                  <Label htmlFor="acc-name">{t("fullName")}</Label>
                   <Input
                     id="acc-name"
                     value={fullName}
@@ -142,7 +146,7 @@ export default function AccountSecurityPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="acc-phone">Phone</Label>
+                  <Label htmlFor="acc-phone">{t("phone")}</Label>
                   <Input
                     id="acc-phone"
                     value={phone}
@@ -151,7 +155,7 @@ export default function AccountSecurityPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="acc-spec">Specialization</Label>
+                    <Label htmlFor="acc-spec">{t("specialization")}</Label>
                     <Input
                       id="acc-spec"
                       value={specialization}
@@ -159,7 +163,7 @@ export default function AccountSecurityPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="acc-lic">License Number</Label>
+                    <Label htmlFor="acc-lic">{t("licenseNumber")}</Label>
                     <Input
                       id="acc-lic"
                       value={licenseNumber}
@@ -173,7 +177,9 @@ export default function AccountSecurityPage() {
                     disabled={updateProfileMutation.isPending}
                     className="bg-[#087E8B] px-5 text-white hover:bg-[#087E8B]/90"
                   >
-                    {updateProfileMutation.isPending ? "Saving..." : "Save Profile"}
+                    {updateProfileMutation.isPending
+                      ? tCommon("saving")
+                      : t("saveProfile")}
                   </Button>
                 </div>
               </form>
@@ -185,18 +191,17 @@ export default function AccountSecurityPage() {
             <CardHeader className="px-6 pb-3">
               <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
                 <KeyRound className="size-4 text-[#087E8B]" />
-                <span>Change Password</span>
+                <span>{t("changePasswordTitle")}</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="px-6">
               <p className="mb-4 text-xs leading-relaxed text-[#64748B]">
-                Changing your password revokes active refresh tokens on Django and
-                requires signing in again with your updated credentials.
+                {t("changePasswordNote")}
               </p>
 
               <form onSubmit={handlePasswordSubmit} className="space-y-4" noValidate>
                 <div className="space-y-1.5">
-                  <Label htmlFor="cp-current">Current Password</Label>
+                  <Label htmlFor="cp-current">{t("currentPassword")}</Label>
                   <div className="relative">
                     <Input
                       id="cp-current"
@@ -213,7 +218,11 @@ export default function AccountSecurityPage() {
                     <button
                       type="button"
                       onClick={() => setShowPasswords((prev) => !prev)}
-                      aria-label={showPasswords ? "Hide passwords" : "Show passwords"}
+                      aria-label={
+                        showPasswords
+                          ? tAuth("hidePasswords")
+                          : tAuth("showPasswords")
+                      }
                       aria-pressed={showPasswords}
                       className="absolute inset-y-0 right-0 flex items-center px-3 text-[#64748B] hover:text-[#087E8B]"
                     >
@@ -230,7 +239,7 @@ export default function AccountSecurityPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="cp-new">New Password</Label>
+                  <Label htmlFor="cp-new">{t("newPassword")}</Label>
                   <Input
                     id="cp-new"
                     type={showPasswords ? "text" : "password"}
@@ -240,7 +249,7 @@ export default function AccountSecurityPage() {
                       setNewPassword(e.target.value)
                       if (passwordValidationError) setPasswordValidationError("")
                     }}
-                    placeholder="Minimum 8 characters"
+                    placeholder={t("minCharsPlaceholder")}
                     required
                   />
                   {newPasswordError ? (
@@ -249,7 +258,7 @@ export default function AccountSecurityPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="cp-confirm">Confirm New Password</Label>
+                  <Label htmlFor="cp-confirm">{t("confirmNewPassword")}</Label>
                   <Input
                     id="cp-confirm"
                     type={showPasswords ? "text" : "password"}
@@ -279,8 +288,8 @@ export default function AccountSecurityPage() {
                     className="bg-[#087E8B] px-5 text-white hover:bg-[#087E8B]/90"
                   >
                     {changePasswordMutation.isPending
-                      ? "Updating Password..."
-                      : "Update Password"}
+                      ? t("updatingPassword")
+                      : t("updatePassword")}
                   </Button>
                 </div>
               </form>

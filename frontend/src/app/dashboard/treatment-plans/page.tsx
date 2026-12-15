@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { ClipboardList, Plus } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
@@ -27,9 +28,12 @@ import {
 } from "@/services/clinicApiService"
 
 export default function TreatmentPlansPage() {
+  const t = useTranslations("DashboardPages.treatmentPlans")
+  const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
+  const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
   const canWrite = hasPermission(session?.activeRole, "treatment_plans:write", activeClinic)
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -99,8 +103,8 @@ export default function TreatmentPlansPage() {
       requireClinicSelection
     >
       <DashboardShell
-        title="Treatment Plans"
-        subtitle={`Planned and in-progress treatments (/v1/treatments/) for ${activeClinic?.name ?? "Clinic"}`}
+        title={t("title")}
+        subtitle={t("subtitle", { name: clinicName })}
         actions={
           canWrite ? (
             <Button
@@ -114,7 +118,7 @@ export default function TreatmentPlansPage() {
               className="h-9 bg-[#087E8B] px-4 text-xs font-medium text-white hover:bg-[#087E8B]/90"
             >
               <Plus className="size-4" />
-              <span>Plan Treatment</span>
+              <span>{t("planBtn")}</span>
             </Button>
           ) : null
         }
@@ -123,12 +127,12 @@ export default function TreatmentPlansPage() {
           <CardHeader className="px-6 pb-3">
             <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
               <ClipboardList className="size-4 text-[#087E8B]" />
-              <span>Patient Treatments ({treatments.length})</span>
+              <span>{t("listTitle", { count: treatments.length })}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 px-6">
             {treatments.length === 0 ? (
-              <p className="text-sm text-[#64748B]">No treatment plans created yet.</p>
+              <p className="text-sm text-[#64748B]">{t("empty")}</p>
             ) : (
               treatments.map((tx) => (
                 <div
@@ -138,18 +142,22 @@ export default function TreatmentPlansPage() {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-[#16324F]">
-                        {serviceMap.get(tx.service) ?? `Service #${tx.service}`}
+                        {serviceMap.get(tx.service) ??
+                          `${tCommon("service")} #${tx.service}`}
                       </span>
                       <Badge variant={tx.status === "completed" ? "default" : "outline"}>
                         {tx.status}
                       </Badge>
                       {tx.tooth_number ? (
-                        <Badge variant="outline">Tooth #{tx.tooth_number}</Badge>
+                        <Badge variant="outline">
+                          {t("toothBadge", { num: tx.tooth_number })}
+                        </Badge>
                       ) : null}
                     </div>
                     <p className="text-xs font-medium text-[#087E8B]">
-                      {patientMap.get(tx.patient) ?? `Patient #${tx.patient}`} · $
-                      {tx.cost}
+                      {patientMap.get(tx.patient) ??
+                        `${tCommon("patient")} #${tx.patient}`}{" "}
+                      · ${tx.cost}
                     </p>
                     {tx.notes ? (
                       <p className="text-xs text-[#64748B]">{tx.notes}</p>
@@ -160,7 +168,7 @@ export default function TreatmentPlansPage() {
                     <div className="shrink-0">
                       <select
                         value={tx.status}
-                        aria-label={`Status for treatment ${tx.id}`}
+                        aria-label={`${tCommon("status")} ${tx.id}`}
                         onChange={(e) =>
                           void handleStatusChange(
                             tx.id,
@@ -186,15 +194,15 @@ export default function TreatmentPlansPage() {
           <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Plan Treatment
+                {t("dialogTitle")}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Creates a treatment record via `POST /v1/treatments/`.
+                {t("dialogDesc")}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreateTreatment} className="mt-2 space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="tp-pat">Patient *</Label>
+                <Label htmlFor="tp-pat">{t("patientRequired")}</Label>
                 <select
                   id="tp-pat"
                   value={patientId}
@@ -202,7 +210,7 @@ export default function TreatmentPlansPage() {
                   required
                   className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
                 >
-                  <option value="">Select patient...</option>
+                  <option value="">{tCommon("selectPatient")}</option>
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.first_name} {p.last_name}
@@ -211,7 +219,7 @@ export default function TreatmentPlansPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="tp-svc">Service *</Label>
+                <Label htmlFor="tp-svc">{t("serviceRequired")}</Label>
                 <select
                   id="tp-svc"
                   value={serviceId}
@@ -219,7 +227,7 @@ export default function TreatmentPlansPage() {
                   required
                   className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
                 >
-                  <option value="">Select service...</option>
+                  <option value="">{t("selectService")}</option>
                   {services.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name} (${s.price})
@@ -229,7 +237,7 @@ export default function TreatmentPlansPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="tp-den">Dentist ID *</Label>
+                  <Label htmlFor="tp-den">{t("dentistIdRequired")}</Label>
                   <Input
                     id="tp-den"
                     type="number"
@@ -239,7 +247,7 @@ export default function TreatmentPlansPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="tp-tooth">Tooth #</Label>
+                  <Label htmlFor="tp-tooth">{t("toothLabel")}</Label>
                   <Input
                     id="tp-tooth"
                     value={toothNumber}
@@ -249,7 +257,7 @@ export default function TreatmentPlansPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="tp-notes">Treatment Notes</Label>
+                <Label htmlFor="tp-notes">{t("treatmentNotesLabel")}</Label>
                 <Textarea
                   id="tp-notes"
                   rows={2}
@@ -258,7 +266,7 @@ export default function TreatmentPlansPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="tp-advice">Follow-up Advice</Label>
+                <Label htmlFor="tp-advice">{t("followupAdviceLabel")}</Label>
                 <Input
                   id="tp-advice"
                   value={followupAdvice}
@@ -271,13 +279,13 @@ export default function TreatmentPlansPage() {
                   variant="outline"
                   onClick={() => setDialogOpen(false)}
                 >
-                  Cancel
+                  {tCommon("cancel")}
                 </Button>
                 <Button
                   type="submit"
                   className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
                 >
-                  Save Treatment
+                  {t("saveTreatmentBtn")}
                 </Button>
               </div>
             </form>

@@ -121,6 +121,7 @@ export function GoogleSignInButton({
   const buttonContainerRef = useRef<HTMLDivElement>(null)
   const onCredentialRef = useRef(onCredential)
   const onErrorRef = useRef(onError)
+  const initializedConfigRef = useRef<string>("")
 
   const [scriptState, setScriptState] = useState<"loading" | "ready" | "error">(
     "loading"
@@ -168,21 +169,25 @@ export function GoogleSignInButton({
           return
         }
 
-        gsiId.initialize({
-          client_id: resolvedClientId,
-          context,
-          ux_mode: "popup",
-          cancel_on_tap_outside: true,
-          callback: (response) => {
-            if (response.credential) {
-              onCredentialRef.current(response.credential)
-            } else {
-              onErrorRef.current?.(
-                "Google did not return a valid ID token. Please try again."
-              )
-            }
-          },
-        })
+        const configKey = `${resolvedClientId}:${context}`
+        if (initializedConfigRef.current !== configKey) {
+          gsiId.initialize({
+            client_id: resolvedClientId,
+            context,
+            ux_mode: "popup",
+            cancel_on_tap_outside: true,
+            callback: (response) => {
+              if (response.credential) {
+                onCredentialRef.current(response.credential)
+              } else {
+                onErrorRef.current?.(
+                  "Google did not return a valid ID token. Please try again."
+                )
+              }
+            },
+          })
+          initializedConfigRef.current = configKey
+        }
 
         container.innerHTML = ""
         gsiId.renderButton(container, {

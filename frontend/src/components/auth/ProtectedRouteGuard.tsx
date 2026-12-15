@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { ShieldAlert } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
 import { getDefaultDashboardPath, hasPermission } from "@/config/roles"
@@ -30,6 +31,8 @@ export function ProtectedRouteGuard({
   requiredPermission,
   requireClinicSelection = false,
 }: ProtectedRouteGuardProps) {
+  const t = useTranslations("Guard")
+  const tAuth = useTranslations("AuthCommon")
   const { session, activeClinic, isHydrated, logout } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
@@ -50,7 +53,7 @@ export function ProtectedRouteGuard({
             aria-hidden="true"
           />
           <p className="text-sm font-medium text-[#64748B]">
-            Verifying Django session...
+            {t("verifyingSession")}
           </p>
         </div>
       </div>
@@ -68,17 +71,13 @@ export function ProtectedRouteGuard({
             <ShieldAlert className="size-6" />
           </div>
           <p className="text-xs font-semibold tracking-widest text-[#087E8B] uppercase">
-            Workspace Assignment Required
+            {t("workspaceRequired")}
           </p>
           <h1 className="mt-2 text-xl font-semibold text-[#16324F]">
-            Clinic or Role Not Assigned
+            {t("clinicOrRoleMissing")}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
-            You are signed in as <strong className="text-[#16324F]">{session.email}</strong>,
-            but Django returned no active clinic or clinic role (
-            <code className="font-mono text-[#16324F]">clinic-admin</code>,{" "}
-            <code className="font-mono text-[#16324F]">dentist</code>, or{" "}
-            <code className="font-mono text-[#16324F]">receptionist</code>).
+            {t("missingAssignmentDesc", { email: session.email })}
           </p>
           <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
             <Button
@@ -90,7 +89,7 @@ export function ProtectedRouteGuard({
               }}
               className="border-[#E2E8F0] text-[#16324F]"
             >
-              Sign Out
+              {tAuth("signOut")}
             </Button>
           </div>
         </div>
@@ -112,19 +111,18 @@ export function ProtectedRouteGuard({
             <ShieldAlert className="size-6" />
           </div>
           <p className="text-xs font-semibold tracking-widest text-[#087E8B] uppercase">
-            Access Restricted
+            {t("accessRestricted")}
           </p>
           <h1 className="mt-2 text-xl font-semibold text-[#16324F]">
-            Insufficient Role Permissions
+            {t("insufficientPermissions")}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
-            Your Django-assigned role ({session.activeRole}) does not permit access to
-            this route.
+            {t("permissionDesc")}
           </p>
           <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
             <Link href={fallbackRoute}>
               <Button className="w-full bg-[#087E8B] text-white hover:bg-[#087E8B]/90 sm:w-auto">
-                Return to My Dashboard
+                {t("returnToDashboard")}
               </Button>
             </Link>
           </div>

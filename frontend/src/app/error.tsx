@@ -5,6 +5,8 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 
 import { Reveal } from "@/components/animations/Reveal"
+import { SaasLogo } from "@/components/marketing/SaasLogo"
+import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher"
 import { Button } from "@/components/ui/button"
 
 export default function Error({
@@ -23,6 +25,12 @@ export default function Error({
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4">
       <Reveal immediate distance={14} duration={0.45} className="w-full max-w-md rounded-xl border border-[#E2E8F0] bg-white p-8 text-center shadow-xs">
+        <div className="mb-6 flex justify-center">
+          <SaasLogo />
+        </div>
+        <div className="mb-5 flex justify-center">
+          <LanguageSwitcher />
+        </div>
         <p className="text-xs font-semibold tracking-widest text-[#087E8B] uppercase">
           {t("errorEyebrow")}
         </p>

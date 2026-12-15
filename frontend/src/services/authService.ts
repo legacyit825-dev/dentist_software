@@ -44,42 +44,76 @@ export interface PasswordResetConfirmPayload {
   new_password: string
 }
 
+export interface InvitationPreviewDto {
+  email: string
+  name: string
+  clinic: {
+    id: number
+    slug: string
+    name: string
+  }
+  role: {
+    id: number
+    slug: string
+    name: string
+  }
+  status: string
+  expires_at: string
+}
+
+export interface AcceptInvitationPayload {
+  token: string
+  name?: string
+  password?: string
+  id_token?: string
+}
+
+export interface SignupClinicPayload {
+  clinic_name: string
+  clinic_phone?: string
+  clinic_address?: string
+  name?: string
+  email?: string
+  password?: string
+  id_token?: string
+}
+
 export function mapBackendUserToSession(dto: BackendUserDto): AuthSession {
   const activeRole = normalizeBackendRole(dto.role?.slug)
   const activeClinicId = dto.clinic ? String(dto.clinic.id) : null
 
   const clinic: ClinicWorkspace | null = dto.clinic
     ? {
-        id: String(dto.clinic.id),
-        name: dto.clinic.name,
-        slug: dto.clinic.slug,
-        city: "",
-        address: "",
-        phone: "",
-        email: "",
-        planId: "professional",
-        status: "ACTIVE",
-        createdAt: "",
-        onboardingCompleted: true,
-        allowReceptionistBilling: true,
-        workingHours: "",
-        timezone: "UTC",
-      }
+      id: String(dto.clinic.id),
+      name: dto.clinic.name,
+      slug: dto.clinic.slug,
+      city: "",
+      address: "",
+      phone: "",
+      email: "",
+      planId: "professional",
+      status: "ACTIVE",
+      createdAt: "",
+      onboardingCompleted: true,
+      allowReceptionistBilling: true,
+      workingHours: "",
+      timezone: "UTC",
+    }
     : null
 
   const memberships: ClinicMembership[] =
     dto.clinic && activeRole
       ? [
-          {
-            id: `django-${dto.id}-${dto.clinic.id}`,
-            userId: String(dto.id),
-            clinicId: String(dto.clinic.id),
-            role: activeRole,
-            isActive: dto.is_active,
-            title: dto.role?.name ?? activeRole,
-            joinedAt: "",
-          },
-        ]
+        {
+          id: `django-${dto.id}-${dto.clinic.id}`,
+          userId: String(dto.id),
+          clinicId: String(dto.clinic.id),
+          role: activeRole,
+          isActive: dto.is_active,
+          title: dto.role?.name ?? activeRole,
+          joinedAt: "",
+        },
+      ]
       : []
 
   return {
@@ -112,6 +146,62 @@ export const authService = {
       email: email.trim(),
       password,
     })
+    const { access, refresh, user } = response.data
+    setTokens(access, refresh)
+    return mapBackendUserToSession(user)
+  },
+
+  async loginWithGoogle(idToken: string): Promise<AuthSession> {
+    const response = await apiClient.post<LoginResponseDto>("/users/auth/google", {
+      id_token: idToken,
+    })
+    const { access, refresh, user } = response.data
+    setTokens(access, refresh)
+    return mapBackendUserToSession(user)
+  },
+
+  async signupClinic(payload: SignupClinicPayload): Promise<AuthSession> {
+    if (payload.id_token) {
+      const response = await apiClient.post<LoginResponseDto>(
+        "/users/auth/google/signup",
+        {
+          id_token: payload.id_token,
+          clinic_name: payload.clinic_name,
+          name: payload.name,
+          clinic_phone: payload.clinic_phone,
+          clinic_address: payload.clinic_address,
+        }
+      )
+      const { access, refresh, user } = response.data
+      setTokens(access, refresh)
+      return mapBackendUserToSession(user)
+    }
+
+    const response = await apiClient.post<LoginResponseDto>("/users/auth/signup", {
+      email: payload.email,
+      password: payload.password,
+      name: payload.name,
+      clinic_name: payload.clinic_name,
+      clinic_phone: payload.clinic_phone,
+      clinic_address: payload.clinic_address,
+    })
+    const { access, refresh, user } = response.data
+    setTokens(access, refresh)
+    return mapBackendUserToSession(user)
+  },
+
+  async previewInvitation(token: string): Promise<InvitationPreviewDto> {
+    const response = await apiClient.get<InvitationPreviewDto>(
+      `/users/invitations/preview?token=${encodeURIComponent(token.trim())}`
+    )
+    return response.data
+  },
+
+  async acceptInvitation(payload: AcceptInvitationPayload): Promise<AuthSession> {
+    const response = await apiClient.post<LoginResponseDto>(
+      "/users/invitations/accept",
+      payload
+    )
     const { access, refresh, user } = response.data
     setTokens(access, refresh)
     return mapBackendUserToSession(user)

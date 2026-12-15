@@ -1,11 +1,13 @@
 "use client"
 
 import { useRef } from "react"
+import { useTranslations } from "next-intl"
 
 import { MOTION_CONFIG } from "@/config/motion"
 import { gsap, useGSAP } from "@/lib/gsap"
 
 export default function Loading() {
+  const t = useTranslations("System")
   const rootRef = useRef<HTMLDivElement>(null)
 
   useGSAP(
@@ -39,7 +41,7 @@ export default function Loading() {
     <div
       ref={rootRef}
       role="status"
-      aria-label="Loading"
+      aria-label={t("loading")}
       className="min-h-screen bg-[#F8FAFC] px-4 py-8 sm:px-6 lg:px-8"
     >
       <div className="mx-auto max-w-[1280px] space-y-6">

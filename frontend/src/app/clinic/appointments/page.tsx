@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarPlus } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
@@ -26,9 +27,12 @@ import {
 } from "@/services/clinicApiService"
 
 export default function ClinicAppointmentsPage() {
+  const t = useTranslations("DashboardPages.appointments")
+  const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
+  const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
   const canWrite = hasPermission(session?.activeRole, "appointments:write", activeClinic)
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -72,7 +76,7 @@ export default function ClinicAppointmentsPage() {
       })
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Could not update appointment status."
+        err instanceof Error ? err.message : t("errStatus")
       )
     }
   }
@@ -97,7 +101,7 @@ export default function ClinicAppointmentsPage() {
       })
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Could not book appointment."
+        err instanceof Error ? err.message : t("errBook")
       )
     }
   }
@@ -108,8 +112,8 @@ export default function ClinicAppointmentsPage() {
       requireClinicSelection
     >
       <DashboardShell
-        title="Clinic Appointments"
-        subtitle={`Appointment schedule and status transitions for ${activeClinic?.name ?? "Clinic"}`}
+        title={t("title")}
+        subtitle={t("subtitle", { name: clinicName })}
         actions={
           canWrite ? (
             <Button
@@ -123,7 +127,7 @@ export default function ClinicAppointmentsPage() {
               className="h-9 bg-[#087E8B] px-4 text-xs font-medium text-white hover:bg-[#087E8B]/90"
             >
               <CalendarPlus className="size-4" />
-              <span>New Appointment</span>
+              <span>{t("bookBtn")}</span>
             </Button>
           ) : null
         }
@@ -138,23 +142,23 @@ export default function ClinicAppointmentsPage() {
           <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">
             <CardHeader className="px-6 pb-3">
               <CardTitle className="text-base font-semibold text-[#16324F]">
-                Appointments ({appointments.length})
+                {t("scheduleTitle", { count: appointments.length })}
               </CardTitle>
             </CardHeader>
             <CardContent className="overflow-x-auto px-6">
               {appointments.length === 0 ? (
-                <p className="text-sm text-[#64748B]">No appointments scheduled.</p>
+                <p className="text-sm text-[#64748B]">{t("empty")}</p>
               ) : (
                 <table className="w-full min-w-[740px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
-                      <th className="py-3 pr-4">Start &amp; End</th>
-                      <th className="py-3 pr-4">Patient</th>
-                      <th className="py-3 pr-4">Service / Reason</th>
-                      <th className="py-3 pr-4">Dentist ID</th>
-                      <th className="py-3 pr-4">Status</th>
+                      <th className="py-3 pr-4">{t("startEnd")}</th>
+                      <th className="py-3 pr-4">{tCommon("patient")}</th>
+                      <th className="py-3 pr-4">{t("serviceReason")}</th>
+                      <th className="py-3 pr-4">{t("dentistId")}</th>
+                      <th className="py-3 pr-4">{tCommon("status")}</th>
                       {canWrite ? (
-                        <th className="py-3 text-right">Transition</th>
+                        <th className="py-3 text-right">{t("transition")}</th>
                       ) : null}
                     </tr>
                   </thead>
@@ -166,11 +170,12 @@ export default function ClinicAppointmentsPage() {
                             {new Date(appt.starts_at).toLocaleString()}
                           </p>
                           <p className="text-xs text-[#64748B]">
-                            Ends {new Date(appt.ends_at).toLocaleTimeString()}
+                            {t("endsAt")} {new Date(appt.ends_at).toLocaleTimeString()}
                           </p>
                         </td>
                         <td className="py-3.5 pr-4 font-semibold text-[#16324F]">
-                          {patientMap.get(appt.patient) ?? `Patient #${appt.patient}`}
+                          {patientMap.get(appt.patient) ??
+                            `${tCommon("patient")} #${appt.patient}`}
                         </td>
                         <td className="py-3.5 pr-4 text-xs text-[#64748B]">
                           {(appt.service && serviceMap.get(appt.service)) ||
@@ -201,7 +206,7 @@ export default function ClinicAppointmentsPage() {
                                   }
                                   className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#087E8B]"
                                 >
-                                  Confirm
+                                  {t("confirm")}
                                 </Button>
                               ) : null}
                               {(appt.status === "booked" ||
@@ -214,7 +219,7 @@ export default function ClinicAppointmentsPage() {
                                   }
                                   className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#087E8B]"
                                 >
-                                  Check In
+                                  {t("checkIn")}
                                 </Button>
                               ) : null}
                               {appt.status === "checked_in" ? (
@@ -226,7 +231,7 @@ export default function ClinicAppointmentsPage() {
                                   }
                                   className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#087E8B]"
                                 >
-                                  Start Chair
+                                  {t("startChair")}
                                 </Button>
                               ) : null}
                               {appt.status === "in_progress" ? (
@@ -238,7 +243,7 @@ export default function ClinicAppointmentsPage() {
                                   }
                                   className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#087E8B]"
                                 >
-                                  Complete
+                                  {t("complete")}
                                 </Button>
                               ) : null}
                               {(appt.status === "booked" ||
@@ -252,7 +257,7 @@ export default function ClinicAppointmentsPage() {
                                   }
                                   className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#64748B]"
                                 >
-                                  Cancel
+                                  {t("cancelAppt")}
                                 </Button>
                               ) : null}
                             </div>
@@ -271,15 +276,15 @@ export default function ClinicAppointmentsPage() {
           <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
-                Book Clinic Appointment
+                {t("bookTitle")}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#64748B]">
-                Booked through `POST /v1/appointments/` with server conflict validation.
+                {t("bookDesc")}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreate} className="mt-2 space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="appt-patient">Patient *</Label>
+                <Label htmlFor="appt-patient">{t("patientRequired")}</Label>
                 <select
                   id="appt-patient"
                   value={patientId}
@@ -287,7 +292,7 @@ export default function ClinicAppointmentsPage() {
                   required
                   className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
                 >
-                  <option value="">Select patient...</option>
+                  <option value="">{tCommon("selectPatient")}</option>
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.first_name} {p.last_name} ({p.patient_code})
@@ -298,7 +303,7 @@ export default function ClinicAppointmentsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="appt-dentist-id">Dentist User ID *</Label>
+                  <Label htmlFor="appt-dentist-id">{t("dentistIdRequired")}</Label>
                   <Input
                     id="appt-dentist-id"
                     type="number"
@@ -308,14 +313,14 @@ export default function ClinicAppointmentsPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="appt-service">Service</Label>
+                  <Label htmlFor="appt-service">{tCommon("service")}</Label>
                   <select
                     id="appt-service"
                     value={serviceId}
                     onChange={(e) => setServiceId(e.target.value)}
                     className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
                   >
-                    <option value="">Optional service</option>
+                    <option value="">{t("optionalService")}</option>
                     {services.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -327,7 +332,7 @@ export default function ClinicAppointmentsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="appt-start">Starts At *</Label>
+                  <Label htmlFor="appt-start">{t("startsAtRequired")}</Label>
                   <Input
                     id="appt-start"
                     type="datetime-local"
@@ -337,7 +342,7 @@ export default function ClinicAppointmentsPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="appt-end">Ends At *</Label>
+                  <Label htmlFor="appt-end">{t("endsAtRequired")}</Label>
                   <Input
                     id="appt-end"
                     type="datetime-local"
@@ -349,12 +354,12 @@ export default function ClinicAppointmentsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="appt-reason">Reason</Label>
+                <Label htmlFor="appt-reason">{t("reasonLabel")}</Label>
                 <Input
                   id="appt-reason"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder="Routine cleaning & exam"
+                  placeholder={t("reasonPlaceholder")}
                 />
               </div>
 
@@ -364,13 +369,13 @@ export default function ClinicAppointmentsPage() {
                   variant="outline"
                   onClick={() => setDialogOpen(false)}
                 >
-                  Cancel
+                  {tCommon("cancel")}
                 </Button>
                 <Button
                   type="submit"
                   className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
                 >
-                  Create Appointment
+                  {t("createBtn")}
                 </Button>
               </div>
             </form>

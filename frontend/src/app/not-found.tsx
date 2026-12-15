@@ -2,7 +2,8 @@ import Link from "next/link"
 import { getTranslations } from "next-intl/server"
 
 import { Reveal } from "@/components/animations/Reveal"
-import { ClinicLogo } from "@/components/shared/ClinicLogo"
+import { SaasLogo } from "@/components/marketing/SaasLogo"
+import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher"
 
 export default async function NotFound() {
   const t = await getTranslations("System")
@@ -16,7 +17,10 @@ export default async function NotFound() {
         className="w-full max-w-md rounded-xl border border-[#E2E8F0] bg-white p-8 text-center shadow-xs"
       >
         <div className="mb-6 flex justify-center">
-          <ClinicLogo />
+          <SaasLogo />
+        </div>
+        <div className="mb-5 flex justify-center">
+          <LanguageSwitcher />
         </div>
         <p className="text-xs font-semibold tracking-widest text-[#087E8B] uppercase">
           {t("notFoundEyebrow")}

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Mail, Plus, UserCog, Users, XCircle } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { StaggerGroup } from "@/components/animations/StaggerGroup"
 import { SuccessCheckmark } from "@/components/animations/SuccessCheckmark"
@@ -17,9 +18,12 @@ import { useAuth } from "@/providers/AuthProvider"
 import { clinicApiService } from "@/services/clinicApiService"
 
 export default function ClinicStaffManagementPage() {
+  const t = useTranslations("DashboardPages.staff")
+  const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
+  const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
 
   const [inviteEmail, setInviteEmail] = useState("")
   const [inviteName, setInviteName] = useState("")
@@ -57,7 +61,7 @@ export default function ClinicStaffManagementPage() {
       setInviteName("")
       setFormError("")
       setFormFeedback(
-        `Invitation created for ${created.email}. Share /activate-account?token=${created.token} if email dispatch is offline.`
+        t("inviteSuccess", { email: created.email, token: created.token })
       )
       await queryClient.invalidateQueries({
         queryKey: ["clinic", clinicId, "invitations"],
@@ -95,7 +99,7 @@ export default function ClinicStaffManagementPage() {
     if (inviteMutation.isPending) return
     const selectedRoleId = Number(inviteRoleId || invitableRoles[0]?.id || 0)
     if (!inviteEmail.trim() || !selectedRoleId) {
-      setFormError("Please enter a staff email and select Dentist or Receptionist.")
+      setFormError(t("errInviteFields"))
       return
     }
     setFormError("")
@@ -113,8 +117,8 @@ export default function ClinicStaffManagementPage() {
       requireClinicSelection
     >
       <DashboardShell
-        title="Dentists & Staff Management"
-        subtitle={`Live clinic team and invitations for ${activeClinic?.name ?? "Clinic"}`}
+        title={t("title")}
+        subtitle={t("subtitle", { name: clinicName })}
       >
         <div className="space-y-6">
           {/* Staff Directory */}
@@ -122,15 +126,15 @@ export default function ClinicStaffManagementPage() {
             <CardHeader className="px-6 pb-3">
               <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
                 <Users className="size-4 text-[#087E8B]" />
-                <span>Clinic Staff Directory ({staffList.length})</span>
+                <span>{t("directoryTitle", { count: staffList.length })}</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="px-6">
               {staffLoading ? (
-                <p className="text-sm text-[#64748B]">Loading clinic staff...</p>
+                <p className="text-sm text-[#64748B]">{t("loading")}</p>
               ) : staffList.length === 0 ? (
                 <p className="text-sm text-[#64748B]">
-                  No staff members found in this clinic.
+                  {t("empty")}
                 </p>
               ) : (
                 <StaggerGroup
@@ -155,11 +159,13 @@ export default function ClinicStaffManagementPage() {
                               {roleObj?.name ?? `Role #${member.role}`}
                             </Badge>
                             <Badge variant={member.is_active ? "default" : "secondary"}>
-                              {member.is_active ? "ACTIVE" : "INACTIVE"}
+                              {member.is_active
+                                ? tCommon("active")
+                                : tCommon("inactive")}
                             </Badge>
                             {isSelf ? (
                               <span className="text-[11px] font-medium text-[#087E8B]">
-                                (You)
+                                {tCommon("you")}
                               </span>
                             ) : null}
                           </div>
@@ -185,7 +191,7 @@ export default function ClinicStaffManagementPage() {
                             }
                             className="h-8 border-[#E2E8F0] bg-white text-xs text-[#16324F]"
                           >
-                            {member.is_active ? "Deactivate" : "Activate"}
+                            {member.is_active ? t("deactivate") : t("activate")}
                           </Button>
                         ) : null}
                       </div>
@@ -202,14 +208,14 @@ export default function ClinicStaffManagementPage() {
               <CardHeader className="px-6 pb-3">
                 <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
                   <UserCog className="size-4 text-[#087E8B]" />
-                  <span>Invite Staff Member</span>
+                  <span>{t("inviteTitle")}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-6">
                 <form onSubmit={handleInviteSubmit} className="space-y-4">
                   <div className="space-y-1.5">
                     <Label htmlFor="invite-email" className="text-[#16324F]">
-                      Email Address
+                      {t("inviteEmail")}
                     </Label>
                     <Input
                       id="invite-email"
@@ -224,7 +230,7 @@ export default function ClinicStaffManagementPage() {
 
                   <div className="space-y-1.5">
                     <Label htmlFor="invite-name" className="text-[#16324F]">
-                      Full Name (Optional)
+                      {t("inviteName")}
                     </Label>
                     <Input
                       id="invite-name"
@@ -237,7 +243,7 @@ export default function ClinicStaffManagementPage() {
 
                   <div className="space-y-1.5">
                     <Label htmlFor="invite-role" className="text-[#16324F]">
-                      Assigned Role
+                      {t("inviteRole")}
                     </Label>
                     <select
                       id="invite-role"
@@ -279,7 +285,9 @@ export default function ClinicStaffManagementPage() {
                   >
                     <Plus className="size-3.5" />
                     <span>
-                      {inviteMutation.isPending ? "Sending..." : "Create Invitation"}
+                      {inviteMutation.isPending
+                        ? t("sendingInvite")
+                        : t("createInvite")}
                     </span>
                   </Button>
                 </form>
@@ -291,13 +299,13 @@ export default function ClinicStaffManagementPage() {
               <CardHeader className="px-6 pb-3">
                 <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
                   <Mail className="size-4 text-[#087E8B]" />
-                  <span>Staff Invitations ({invitations.length})</span>
+                  <span>{t("invitationsTitle", { count: invitations.length })}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-6">
                 {invitations.length === 0 ? (
                   <p className="text-sm text-[#64748B]">
-                    No pending or past invitations yet.
+                    {t("emptyInvites")}
                   </p>
                 ) : (
                   <div className="divide-y divide-[#E2E8F0]">
@@ -328,7 +336,7 @@ export default function ClinicStaffManagementPage() {
                             className="h-8 border-[#E2E8F0] text-xs text-[#16324F]"
                           >
                             <XCircle className="size-3.5" />
-                            <span>Revoke</span>
+                            <span>{t("revoke")}</span>
                           </Button>
                         ) : null}
                       </div>
