@@ -153,6 +153,7 @@ mode disabled.
 | `INVITATION_ACCEPT_THROTTLE_RATE` | `10/hour` | Invitation acceptance rate limit |
 | `GOOGLE_OAUTH_CLIENT_IDS` | empty | Comma-separated Google OAuth client IDs accepted as token audiences |
 | `GOOGLE_LOGIN_THROTTLE_RATE` | `10/min` | Clinic Google login rate limit |
+| `GOOGLE_SIGNUP_THROTTLE_RATE` | `5/hour` | Google clinic signup rate limit |
 | `PLATFORM_GOOGLE_LOGIN_THROTTLE_RATE` | `10/min` | Platform Google login rate limit |
 | `EMAIL_BACKEND` | console backend | Use SMTP values below in production |
 | `EMAIL_HOST` / `EMAIL_PORT` | empty / `587` | SMTP server |
@@ -217,8 +218,24 @@ Content-Type: application/json
 
 The token must be valid, have a verified email, and match an existing clinic
 user. The first successful sign-in links `google_sub`; later sign-ins resolve
-by that subject. Google sign-in never creates a public clinic account. A new
-staff member must accept a clinic invitation with a Google ID token:
+by that subject.
+
+New clinic owners can register with Google instead of a password:
+
+```http
+POST /v1/users/auth/google/signup/
+Content-Type: application/json
+
+{
+  "id_token": "<google-id-token>",
+  "clinic_name": "Bright Smiles Dental",
+  "clinic_phone": "555-0100",
+  "clinic_address": "1 Main St"
+}
+```
+
+This creates the clinic, clinic-admin account and 7-day Basic trial. New staff
+can accept a clinic invitation with a Google ID token:
 
 ```json
 {"token": "<invitation-token>", "id_token": "<google-id-token>"}
@@ -232,7 +249,8 @@ POST /v1/platform/auth/google/
 
 ## Clinic Onboarding
 
-Clinics can self-register and receive a 7-day Basic trial:
+Clinics can self-register with email/password or Google and receive a 7-day
+Basic trial:
 
 ```http
 POST /v1/users/auth/signup/

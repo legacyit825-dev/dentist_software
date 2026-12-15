@@ -178,6 +178,10 @@ REST_FRAMEWORK = {
             "GOOGLE_LOGIN_THROTTLE_RATE",
             "10/min",
         ),
+        "google-signup": os.environ.get(
+            "GOOGLE_SIGNUP_THROTTLE_RATE",
+            "5/hour",
+        ),
         "platform-google-login": os.environ.get(
             "PLATFORM_GOOGLE_LOGIN_THROTTLE_RATE",
             "10/min",
