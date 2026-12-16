@@ -155,12 +155,46 @@ mode disabled.
 | `GOOGLE_LOGIN_THROTTLE_RATE` | `10/min` | Clinic Google login rate limit |
 | `GOOGLE_SIGNUP_THROTTLE_RATE` | `5/hour` | Google clinic signup rate limit |
 | `PLATFORM_GOOGLE_LOGIN_THROTTLE_RATE` | `10/min` | Platform Google login rate limit |
-| `EMAIL_BACKEND` | console backend | Use SMTP values below in production |
+| `EMAIL_BACKEND` | console backend | Use `django.core.mail.backends.smtp.EmailBackend` for real email |
 | `EMAIL_HOST` / `EMAIL_PORT` | empty / `587` | SMTP server |
-| `EMAIL_USE_TLS` | `True` | SMTP TLS |
+| `EMAIL_USE_TLS` | `True` | STARTTLS, usually port 587 |
+| `EMAIL_USE_SSL` | `False` | Implicit SSL, usually port 465 |
 | `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` | empty | SMTP credentials |
+| `EMAIL_TIMEOUT` | `10` | SMTP connection timeout in seconds |
 | `DEFAULT_FROM_EMAIL` | `no-reply@dentist.local` | Sender address |
+| `SERVER_EMAIL` | same as default sender | Error-mail sender |
 | `AWS_*` | empty | Optional S3 storage settings |
+
+### Gmail SMTP
+
+Gmail requires an App Password, not your normal Google password:
+
+1. Enable 2-Step Verification on the Google account.
+2. Create an App Password for Mail.
+3. Configure `backend/.env`:
+
+```dotenv
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+EMAIL_HOST_USER=your-address@gmail.com
+EMAIL_HOST_PASSWORD=your-google-app-password
+DEFAULT_FROM_EMAIL=your-address@gmail.com
+SERVER_EMAIL=your-address@gmail.com
+```
+
+For port `465`, use `EMAIL_USE_SSL=True` and `EMAIL_USE_TLS=False`.
+
+Test the connection:
+
+```bash
+python manage.py send_test_email your-address@gmail.com
+```
+
+Email is used for invitations, welcome messages, password resets, and
+notification emails for appointment changes, invoices, payments and low stock.
 
 The password reset email links to:
 

@@ -140,6 +140,7 @@ class AppointmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
             message=message,
             type=Notification.Type.APPOINTMENT,
             extra_users=[appointment.dentist],
+            send_email=True,
         )
 
     @extend_schema(

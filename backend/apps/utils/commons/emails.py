@@ -1,17 +1,30 @@
 """Outbound email helpers."""
 
+import logging
+
 from django.conf import settings
 from django.core.mail import send_mail
 
+logger = logging.getLogger(__name__)
+
 
 def send_email(subject, message, recipients, fail_silently=True):
-    return send_mail(
-        subject,
-        message,
-        settings.DEFAULT_FROM_EMAIL,
-        recipients,
-        fail_silently=fail_silently,
-    )
+    recipients = [email for email in recipients if email]
+    if not recipients:
+        return 0
+    try:
+        return send_mail(
+            subject,
+            message,
+            settings.DEFAULT_FROM_EMAIL,
+            recipients,
+            fail_silently=fail_silently,
+        )
+    except Exception:
+        logger.exception("Failed to send email: %s", subject)
+        if fail_silently:
+            return 0
+        raise
 
 
 def send_password_reset_email(user, reset_url):
@@ -57,4 +70,22 @@ def send_invitation_email(invitation):
         f"Invitation to {invitation.clinic.name}",
         message,
         [invitation.email],
+    )
+
+
+def send_notification_email(notification):
+    """Email a notification record to its recipient."""
+    user = notification.user
+    clinic = notification.clinic
+    subject = f"[{clinic.name}] {notification.title}"
+    message = (
+        f"Hi {user.name or user.email},\n\n"
+        f"{notification.title}\n\n"
+        f"{notification.message}\n\n"
+        f"Open Dentist App: {settings.FRONTEND_URL}\n"
+    )
+    return send_email(
+        subject,
+        message,
+        [user.email],
     )

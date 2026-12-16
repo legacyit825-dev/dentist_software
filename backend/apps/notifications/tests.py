@@ -1,4 +1,5 @@
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.clinics.models import Clinic
@@ -121,3 +122,55 @@ class NotificationApiTests(TestCase):
         notification = Notification.objects.get()
         self.assertEqual(notification.type, "low_stock")
         self.assertEqual(notification.user, self.admin)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
+)
+class NotificationEmailTests(TestCase):
+    def setUp(self):
+        mail.outbox.clear()
+        self.clinic = Clinic.objects.create(name="Email Dental")
+        self.admin = User.objects.create_user(
+            "admin@email.test",
+            "pw",
+            name="Email Admin",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="clinic-admin"),
+        )
+
+    def test_notify_does_not_email_by_default(self):
+        notify(self.admin, title="In-app only")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_notify_sends_email_when_requested(self):
+        notify(
+            self.admin,
+            title="Appointment reminder",
+            message="Tomorrow at 10:00",
+            type=Notification.Type.APPOINTMENT,
+            send_email=True,
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.admin.email])
+        self.assertIn("Email Dental", mail.outbox[0].subject)
+        self.assertIn("Tomorrow at 10:00", mail.outbox[0].body)
+
+    def test_email_channel_sends_without_flag(self):
+        notify(
+            self.admin,
+            title="Email channel",
+            channel=Notification.Channel.EMAIL,
+        )
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_notify_clinic_admins_can_email_everyone(self):
+        notify_clinic_admins(
+            self.clinic,
+            title="Payment received",
+            message="Invoice paid",
+            type=Notification.Type.PAYMENT,
+            send_email=True,
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.admin.email])
