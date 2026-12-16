@@ -122,14 +122,16 @@ export function SaasFooter() {
                   </Link>
                 )}
               </li>
-              <li>
-                <Link
-                  href="/register-clinic"
-                  className="text-white/75 transition-colors hover:text-[#DFF5F5]"
-                >
-                  {t("registerClinic")}
-                </Link>
-              </li>
+              {!(isHydrated && session) ? (
+                <li>
+                  <Link
+                    href="/register-clinic"
+                    className="text-white/75 transition-colors hover:text-[#DFF5F5]"
+                  >
+                    {t("registerClinic")}
+                  </Link>
+                </li>
+              ) : null}
               <li>
                 <a
                   href="#faq"
