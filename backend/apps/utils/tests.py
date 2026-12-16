@@ -2,6 +2,7 @@
 
 from io import StringIO
 
+from django.conf import settings
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -21,14 +22,15 @@ from apps.users.models import Permission, Role, User
 
 class CorsHeaderTests(TestCase):
     def test_allowed_origin_is_permitted(self):
+        origin = settings.CORS_ALLOWED_ORIGINS[0]
         response = self.client.options(
             "/v1/users/auth/login/",
-            HTTP_ORIGIN="http://localhost:5173",
+            HTTP_ORIGIN=origin,
             HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
         )
         self.assertEqual(
             response["Access-Control-Allow-Origin"],
-            "http://localhost:5173",
+            origin,
         )
 
     def test_disallowed_origin_gets_no_header(self):

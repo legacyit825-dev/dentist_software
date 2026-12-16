@@ -176,4 +176,4 @@ class StockTransactionViewSet(
             and quantity_before > item.reorder_level
             and item.quantity <= item.reorder_level
         ):
-            notify_low_stock(item)
+            notify_low_stock(item, send_email=True)

@@ -131,6 +131,7 @@ class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
             title=f"Invoice issued: {invoice.invoice_number}",
             message=f"{invoice.patient} · total {invoice.total}",
             type=Notification.Type.SYSTEM,
+            send_email=True,
         )
         return Response(self.get_serializer(invoice).data)
 
@@ -159,6 +160,7 @@ class InvoiceViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
             title=f"Invoice cancelled: {invoice.invoice_number}",
             message=f"{invoice.patient} · total {invoice.total}",
             type=Notification.Type.SYSTEM,
+            send_email=True,
         )
         return Response(self.get_serializer(invoice).data)
 
@@ -207,6 +209,7 @@ class PaymentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
                 f"for {payment.invoice.invoice_number}"
             ),
             type=Notification.Type.PAYMENT,
+            send_email=True,
         )
 
     def destroy(self, request, *args, **kwargs):
@@ -234,6 +237,7 @@ class PaymentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
                 f"{payment.invoice.invoice_number}"
             ),
             type=Notification.Type.PAYMENT,
+            send_email=True,
         )
         return Response(self.get_serializer(payment).data)
 

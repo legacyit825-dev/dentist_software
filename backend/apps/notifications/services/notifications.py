@@ -1,14 +1,24 @@
 """Helpers for creating notifications."""
 
 from apps.notifications.models import Notification
+from apps.utils.commons.emails import send_notification_email
 
 
-def notify(user, *, title, message="", type=None, channel=None, clinic=None):
-    """Create a notification for a single user."""
+def notify(
+    user,
+    *,
+    title,
+    message="",
+    type=None,
+    channel=None,
+    clinic=None,
+    send_email=False,
+):
+    """Create a notification and optionally email it to the user."""
     clinic = clinic or user.clinic
     if clinic is None:
         raise ValueError("Cannot notify a user without a clinic.")
-    return Notification.objects.create(
+    notification = Notification.objects.create(
         clinic=clinic,
         user=user,
         title=title,
@@ -16,6 +26,9 @@ def notify(user, *, title, message="", type=None, channel=None, clinic=None):
         type=type or Notification.Type.SYSTEM,
         channel=channel or Notification.Channel.IN_APP,
     )
+    if send_email or notification.channel == Notification.Channel.EMAIL:
+        send_notification_email(notification)
+    return notification
 
 
 def notify_clinic_admins(
@@ -26,6 +39,7 @@ def notify_clinic_admins(
     type=None,
     channel=None,
     extra_users=None,
+    send_email=False,
 ):
     """Create a notification for every active clinic-admin in a clinic.
 
@@ -52,12 +66,13 @@ def notify_clinic_admins(
             type=type,
             channel=channel,
             clinic=clinic,
+            send_email=send_email,
         )
         for user in recipients.values()
     ]
 
 
-def notify_low_stock(item):
+def notify_low_stock(item, send_email=False):
     """Alert clinic admins that an inventory item is at/below reorder level."""
     return notify_clinic_admins(
         item.clinic,
@@ -67,4 +82,5 @@ def notify_low_stock(item):
             f"(reorder level {item.reorder_level})."
         ),
         type=Notification.Type.LOW_STOCK,
+        send_email=send_email,
     )
