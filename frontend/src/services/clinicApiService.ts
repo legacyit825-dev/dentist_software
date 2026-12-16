@@ -622,6 +622,13 @@ export const clinicApiService = {
     return res.data
   },
 
+  async resendInvitation(invitationId: number): Promise<DjangoInvitationDto> {
+    const res = await apiClient.post<DjangoInvitationDto>(
+      `/users/invitations/${invitationId}/resend`
+    )
+    return res.data
+  },
+
   async revokeInvitation(invitationId: number): Promise<void> {
     await apiClient.post(`/users/invitations/${invitationId}/revoke`)
   },

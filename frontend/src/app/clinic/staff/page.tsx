@@ -2,8 +2,17 @@
 
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Mail, Plus, UserCog, Users, XCircle } from "lucide-react"
-import { useTranslations } from "next-intl"
+import {
+  Check,
+  Copy,
+  Mail,
+  Plus,
+  Send,
+  UserCog,
+  Users,
+  XCircle,
+} from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
 
 import { StaggerGroup } from "@/components/animations/StaggerGroup"
 import { SuccessCheckmark } from "@/components/animations/SuccessCheckmark"
@@ -16,8 +25,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAuth } from "@/providers/AuthProvider"
 import { clinicApiService } from "@/services/clinicApiService"
+import { invitationEmailService } from "@/services/invitationEmailService"
 
 export default function ClinicStaffManagementPage() {
+  const locale = useLocale()
   const t = useTranslations("DashboardPages.staff")
   const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
@@ -30,6 +41,9 @@ export default function ClinicStaffManagementPage() {
   const [inviteRoleId, setInviteRoleId] = useState<string>("")
   const [formFeedback, setFormFeedback] = useState("")
   const [formError, setFormError] = useState("")
+  const [inviteActionFeedback, setInviteActionFeedback] = useState("")
+  const [resendingId, setResendingId] = useState<number | null>(null)
+  const [copiedId, setCopiedId] = useState<number | null>(null)
 
   const { data: staffList = [], isLoading: staffLoading } = useQuery({
     queryKey: ["clinic", clinicId, "staff"],
@@ -49,29 +63,107 @@ export default function ClinicStaffManagementPage() {
     enabled: Boolean(session && clinicId),
   })
 
+  const { data: smtpStatus } = useQuery({
+    queryKey: ["invitations", "gmail-smtp-status"],
+    queryFn: () => invitationEmailService.getSmtpStatus(),
+    enabled: Boolean(session && clinicId),
+  })
+
   const invitableRoles = roles.filter(
     (r) => r.slug === "dentist" || r.slug === "receptionist"
   )
   const roleMap = new Map(roles.map((r) => [r.id, r]))
 
   const inviteMutation = useMutation({
-    mutationFn: clinicApiService.createInvitation,
-    onSuccess: async (created) => {
+    mutationFn: async (input: { email: string; name?: string; role: number }) => {
+      const created = await clinicApiService.createInvitation(input)
+      const roleName = roleMap.get(created.role)?.name ?? "Staff"
+      const emailResult = await invitationEmailService.sendViaGmail({
+        email: created.email,
+        name: created.name,
+        roleName,
+        token: created.token,
+        expiresAt: created.expires_at,
+        locale,
+      })
+      return { created, emailResult }
+    },
+    onSuccess: async ({ created, emailResult }) => {
       setInviteEmail("")
       setInviteName("")
       setFormError("")
-      setFormFeedback(
-        t("inviteSuccess", { email: created.email, token: created.token })
-      )
+      if (emailResult.sent) {
+        setFormFeedback(t("inviteGmailSent", { email: created.email }))
+      } else if (!emailResult.configured) {
+        setFormFeedback(
+          t("inviteGmailUnconfigured", {
+            email: created.email,
+            token: created.token,
+          })
+        )
+      } else {
+        setFormFeedback("")
+        setFormError(
+          t("inviteGmailError", {
+            email: created.email,
+            error: emailResult.error ?? t("errInviteFailed"),
+          })
+        )
+      }
       await queryClient.invalidateQueries({
         queryKey: ["clinic", clinicId, "invitations"],
       })
     },
     onError: (err) => {
       setFormFeedback("")
-      setFormError(
-        err instanceof Error ? err.message : "Failed to send staff invitation."
+      setFormError(err instanceof Error ? err.message : t("errInviteFailed"))
+    },
+  })
+
+  const resendMutation = useMutation({
+    mutationFn: async (invitationId: number) => {
+      setResendingId(invitationId)
+      const refreshed = await clinicApiService.resendInvitation(invitationId)
+      const roleName = roleMap.get(refreshed.role)?.name ?? "Staff"
+      const emailResult = await invitationEmailService.sendViaGmail({
+        email: refreshed.email,
+        name: refreshed.name,
+        roleName,
+        token: refreshed.token,
+        expiresAt: refreshed.expires_at,
+        locale,
+      })
+      return { refreshed, emailResult }
+    },
+    onSuccess: async ({ refreshed, emailResult }) => {
+      setFormError("")
+      if (emailResult.sent) {
+        setInviteActionFeedback(
+          t("resendGmailSent", { email: refreshed.email })
+        )
+      } else if (!emailResult.configured) {
+        setInviteActionFeedback(
+          t("resendGmailUnconfigured", { email: refreshed.email })
+        )
+      } else {
+        setInviteActionFeedback(
+          t("resendGmailError", {
+            email: refreshed.email,
+            error: emailResult.error ?? t("errInviteFailed"),
+          })
+        )
+      }
+      await queryClient.invalidateQueries({
+        queryKey: ["clinic", clinicId, "invitations"],
+      })
+    },
+    onError: (err) => {
+      setInviteActionFeedback(
+        err instanceof Error ? err.message : t("errInviteFailed")
       )
+    },
+    onSettled: () => {
+      setResendingId(null)
     },
   })
 
@@ -103,11 +195,25 @@ export default function ClinicStaffManagementPage() {
       return
     }
     setFormError("")
+    setFormFeedback("")
     await inviteMutation.mutateAsync({
       email: inviteEmail.trim(),
       name: inviteName.trim() || undefined,
       role: selectedRoleId,
     })
+  }
+
+  async function handleCopyInviteLink(id: number, token: string) {
+    const url = `${window.location.origin}/activate-account?token=${encodeURIComponent(token)}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiedId(id)
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === id ? null : current))
+      }, 2000)
+    } catch {
+      // Clipboard API unavailable in restricted contexts.
+    }
   }
 
   return (
@@ -133,9 +239,7 @@ export default function ClinicStaffManagementPage() {
               {staffLoading ? (
                 <p className="text-sm text-[#64748B]">{t("loading")}</p>
               ) : staffList.length === 0 ? (
-                <p className="text-sm text-[#64748B]">
-                  {t("empty")}
-                </p>
+                <p className="text-sm text-[#64748B]">{t("empty")}</p>
               ) : (
                 <StaggerGroup
                   immediate
@@ -205,11 +309,31 @@ export default function ClinicStaffManagementPage() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Invite Form */}
             <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0 lg:col-span-5">
-              <CardHeader className="px-6 pb-3">
-                <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
-                  <UserCog className="size-4 text-[#087E8B]" />
-                  <span>{t("inviteTitle")}</span>
-                </CardTitle>
+              <CardHeader className="space-y-2 px-6 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
+                    <UserCog className="size-4 text-[#087E8B]" />
+                    <span>{t("inviteTitle")}</span>
+                  </CardTitle>
+                  {smtpStatus ? (
+                    smtpStatus.configured ? (
+                      <Badge className="text-[11px]">
+                        {t("gmailReadyBadge", {
+                          sender: smtpStatus.senderEmail ?? "Gmail",
+                        })}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[11px] text-[#64748B]">
+                        {t("gmailSetupBadge")}
+                      </Badge>
+                    )
+                  ) : null}
+                </div>
+                {smtpStatus && !smtpStatus.configured ? (
+                  <p className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] leading-relaxed text-[#64748B]">
+                    {t("gmailSetupHint")}
+                  </p>
+                ) : null}
               </CardHeader>
               <CardContent className="px-6">
                 <form onSubmit={handleInviteSubmit} className="space-y-4">
@@ -302,45 +426,102 @@ export default function ClinicStaffManagementPage() {
                   <span>{t("invitationsTitle", { count: invitations.length })}</span>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="px-6">
-                {invitations.length === 0 ? (
-                  <p className="text-sm text-[#64748B]">
-                    {t("emptyInvites")}
+              <CardContent className="space-y-3 px-6">
+                {inviteActionFeedback ? (
+                  <p
+                    role="status"
+                    className="rounded-md border border-[#087E8B]/30 bg-[#DFF5F5] px-3 py-2 text-xs text-[#16324F]"
+                  >
+                    {inviteActionFeedback}
                   </p>
+                ) : null}
+
+                {invitations.length === 0 ? (
+                  <p className="text-sm text-[#64748B]">{t("emptyInvites")}</p>
                 ) : (
                   <div className="divide-y divide-[#E2E8F0]">
-                    {invitations.map((inv) => (
-                      <div
-                        key={inv.id}
-                        className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
-                      >
-                        <div className="space-y-0.5">
-                          <p className="font-semibold text-[#16324F]">
-                            {inv.email}
-                            {inv.name ? ` · ${inv.name}` : ""}
-                          </p>
-                          <p className="text-[#64748B]">
-                            Role: {roleMap.get(inv.role)?.name ?? `#${inv.role}`} · Status:{" "}
-                            <span className="font-medium text-[#087E8B]">
-                              {inv.status}
-                            </span>
-                          </p>
+                    {invitations.map((inv) => {
+                      const isResendingThis =
+                        resendMutation.isPending && resendingId === inv.id
+                      const isCopied = copiedId === inv.id
+                      return (
+                        <div
+                          key={inv.id}
+                          className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="font-semibold text-[#16324F]">
+                              {inv.email}
+                              {inv.name ? ` · ${inv.name}` : ""}
+                            </p>
+                            <p className="text-[#64748B]">
+                              {t("rolePrefix")}{" "}
+                              {roleMap.get(inv.role)?.name ?? `#${inv.role}`} ·{" "}
+                              {tCommon("status")}:{" "}
+                              <span className="font-medium text-[#087E8B]">
+                                {inv.status}
+                              </span>
+                              {inv.expires_at
+                                ? ` · ${t("expiresLabel", {
+                                    date: new Date(inv.expires_at).toLocaleDateString(),
+                                  })}`
+                                : ""}
+                            </p>
+                          </div>
+
+                          {inv.status === "pending" ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  void handleCopyInviteLink(inv.id, inv.token)
+                                }
+                                className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#16324F]"
+                              >
+                                {isCopied ? (
+                                  <Check className="size-3.5 text-[#087E8B]" />
+                                ) : (
+                                  <Copy className="size-3.5 text-[#087E8B]" />
+                                )}
+                                <span>
+                                  {isCopied ? t("copiedLink") : t("copyLink")}
+                                </span>
+                              </Button>
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={isResendingThis}
+                                onClick={() => void resendMutation.mutateAsync(inv.id)}
+                                className="h-8 border-[#087E8B]/40 px-2.5 text-xs text-[#087E8B] hover:bg-[#DFF5F5]"
+                              >
+                                <Send className="size-3.5" />
+                                <span>
+                                  {isResendingThis
+                                    ? t("resending")
+                                    : t("resendGmail")}
+                                </span>
+                              </Button>
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={revokeMutation.isPending}
+                                onClick={() => void revokeMutation.mutateAsync(inv.id)}
+                                className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#64748B]"
+                              >
+                                <XCircle className="size-3.5" />
+                                <span>{t("revoke")}</span>
+                              </Button>
+                            </div>
+                          ) : null}
                         </div>
-                        {inv.status === "pending" ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={revokeMutation.isPending}
-                            onClick={() => void revokeMutation.mutateAsync(inv.id)}
-                            className="h-8 border-[#E2E8F0] text-xs text-[#16324F]"
-                          >
-                            <XCircle className="size-3.5" />
-                            <span>{t("revoke")}</span>
-                          </Button>
-                        ) : null}
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </CardContent>
