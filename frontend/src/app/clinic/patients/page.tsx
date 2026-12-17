@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
+import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { FileHeart, Pencil, Search, UserPlus } from "lucide-react"
+import { FileHeart, Grid2x2, Pencil, Search, UserPlus } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
@@ -29,6 +30,7 @@ import {
 
 export default function ClinicPatientsPage() {
   const t = useTranslations("DashboardPages.patients")
+  const tOdont = useTranslations("DashboardPages.odontogram")
   const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
@@ -220,6 +222,18 @@ export default function ClinicPatientsPage() {
                       </td>
                       <td className="py-3.5 text-right">
                         <div className="inline-flex items-center gap-2">
+                          {canClinicalRead ? (
+                            <Link href={`/dashboard/treatment-plans?patientId=${patient.id}`}>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#16324F] hover:bg-[#F8FAFC]"
+                              >
+                                <Grid2x2 className="size-3.5 text-[#087E8B]" />
+                                <span>{tOdont("openChartBtn")}</span>
+                              </Button>
+                            </Link>
+                          ) : null}
                           {canClinicalRead ? (
                             <Button
                               type="button"

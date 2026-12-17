@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
+import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { FilePlus2, Layers } from "lucide-react"
+import { FilePlus2, Grid2x2, Layers } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
@@ -26,6 +27,7 @@ import { clinicApiService } from "@/services/clinicApiService"
 
 export default function ClinicClinicalRecordsPage() {
   const t = useTranslations("DashboardPages.clinical")
+  const tOdont = useTranslations("DashboardPages.odontogram")
   const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
@@ -113,34 +115,46 @@ export default function ClinicClinicalRecordsPage() {
         title={t("title")}
         subtitle={t("subtitle", { name: clinicName })}
         actions={
-          canWrite ? (
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/dashboard/treatment-plans">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  if (!visitPatientId && patients[0]) setVisitPatientId(String(patients[0].id))
-                  if (!visitDentistId && session?.userId) setVisitDentistId(session.userId)
-                  setVisitDialogOpen(true)
-                }}
-                className="h-9 border-[#087E8B] bg-white px-3.5 text-xs font-medium text-[#087E8B] hover:bg-[#DFF5F5]"
+                className="h-9 border-[#E2E8F0] bg-white px-3.5 text-xs font-medium text-[#16324F] hover:bg-[#F8FAFC]"
               >
-                <FilePlus2 className="size-4" />
-                <span>{t("logVisitBtn")}</span>
+                <Grid2x2 className="size-4 text-[#087E8B]" />
+                <span>{tOdont("openChartBtn")}</span>
               </Button>
-              <Button
-                type="button"
-                onClick={() => {
-                  if (!toothPatientId && patients[0]) setToothPatientId(String(patients[0].id))
-                  setToothDialogOpen(true)
-                }}
-                className="h-9 bg-[#087E8B] px-3.5 text-xs font-medium text-white hover:bg-[#087E8B]/90"
-              >
-                <Layers className="size-4" />
-                <span>{t("addToothBtn")}</span>
-              </Button>
-            </div>
-          ) : null
+            </Link>
+            {canWrite ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    if (!visitPatientId && patients[0]) setVisitPatientId(String(patients[0].id))
+                    if (!visitDentistId && session?.userId) setVisitDentistId(session.userId)
+                    setVisitDialogOpen(true)
+                  }}
+                  className="h-9 border-[#087E8B] bg-white px-3.5 text-xs font-medium text-[#087E8B] hover:bg-[#DFF5F5]"
+                >
+                  <FilePlus2 className="size-4" />
+                  <span>{t("logVisitBtn")}</span>
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    if (!toothPatientId && patients[0]) setToothPatientId(String(patients[0].id))
+                    setToothDialogOpen(true)
+                  }}
+                  className="h-9 bg-[#087E8B] px-3.5 text-xs font-medium text-white hover:bg-[#087E8B]/90"
+                >
+                  <Layers className="size-4" />
+                  <span>{t("addToothBtn")}</span>
+                </Button>
+              </>
+            ) : null}
+          </div>
         }
       >
         <div className="space-y-6">

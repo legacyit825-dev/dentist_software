@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
+import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Plus, Power } from "lucide-react"
+import { Grid2x2, Plus, Power } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
@@ -27,6 +28,7 @@ import {
 
 export default function ClinicTreatmentsPage() {
   const t = useTranslations("DashboardPages.treatments")
+  const tOdont = useTranslations("DashboardPages.odontogram")
   const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
@@ -83,14 +85,26 @@ export default function ClinicTreatmentsPage() {
         title={t("title")}
         subtitle={t("subtitle", { name: clinicName })}
         actions={
-          <Button
-            type="button"
-            onClick={() => setDialogOpen(true)}
-            className="h-9 bg-[#087E8B] px-4 text-xs font-medium text-white hover:bg-[#087E8B]/90"
-          >
-            <Plus className="size-4" />
-            <span>{t("addBtn")}</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/dashboard/treatment-plans">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 border-[#E2E8F0] bg-white px-3.5 text-xs font-medium text-[#16324F] hover:bg-[#F8FAFC]"
+              >
+                <Grid2x2 className="size-4 text-[#087E8B]" />
+                <span>{tOdont("openChartBtn")}</span>
+              </Button>
+            </Link>
+            <Button
+              type="button"
+              onClick={() => setDialogOpen(true)}
+              className="h-9 bg-[#087E8B] px-4 text-xs font-medium text-white hover:bg-[#087E8B]/90"
+            >
+              <Plus className="size-4" />
+              <span>{t("addBtn")}</span>
+            </Button>
+          </div>
         }
       >
         <Card className="rounded-xl border border-[#E2E8F0] bg-white py-6 ring-0">

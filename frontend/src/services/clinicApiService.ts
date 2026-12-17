@@ -399,10 +399,14 @@ export const clinicApiService = {
     return res.data
   },
 
-  async getToothRecords(): Promise<DjangoToothRecordDto[]> {
+  async getToothRecords(params?: {
+    patient?: number
+    visit?: number
+    tooth_number?: number
+  }): Promise<DjangoToothRecordDto[]> {
     const res = await apiClient.get<
       PaginatedResponse<DjangoToothRecordDto> | DjangoToothRecordDto[]
-    >("/records/tooth-records")
+    >("/records/tooth-records", { params })
     return unwrapPaginated(res.data)
   },
 
@@ -410,7 +414,7 @@ export const clinicApiService = {
     patient: number
     visit?: number | null
     tooth_number: string
-    surface?: string
+    surface?: string | null
     condition: string
     notes?: string
   }): Promise<DjangoToothRecordDto> {
@@ -419,6 +423,28 @@ export const clinicApiService = {
       input
     )
     return res.data
+  },
+
+  async updateToothRecord(
+    recordId: number,
+    updates: Partial<{
+      visit: number | null
+      tooth_number: string
+      surface: string | null
+      condition: string
+      notes: string
+      is_active: boolean
+    }>
+  ): Promise<DjangoToothRecordDto> {
+    const res = await apiClient.patch<DjangoToothRecordDto>(
+      `/records/tooth-records/${recordId}`,
+      updates
+    )
+    return res.data
+  },
+
+  async deleteToothRecord(recordId: number): Promise<void> {
+    await apiClient.delete(`/records/tooth-records/${recordId}`)
   },
 
   async getPrescriptions(): Promise<DjangoPrescriptionDto[]> {
@@ -444,10 +470,14 @@ export const clinicApiService = {
   },
 
   // Treatments & Follow-Ups
-  async getTreatments(): Promise<DjangoTreatmentDto[]> {
+  async getTreatments(params?: {
+    patient?: number
+    dentist?: number
+    status?: string
+  }): Promise<DjangoTreatmentDto[]> {
     const res = await apiClient.get<
       PaginatedResponse<DjangoTreatmentDto> | DjangoTreatmentDto[]
-    >("/treatments")
+    >("/treatments", { params })
     return unwrapPaginated(res.data)
   },
 
@@ -460,6 +490,7 @@ export const clinicApiService = {
     status?: DjangoTreatmentStatus
     cost?: string
     planned_on?: string | null
+    completed_on?: string | null
     notes?: string
     followup_advice?: string
   }): Promise<DjangoTreatmentDto> {
@@ -470,7 +501,14 @@ export const clinicApiService = {
   async updateTreatment(
     treatmentId: number,
     updates: Partial<{
+      visit: number | null
+      service: number
+      dentist: number
+      tooth_number: string
       status: DjangoTreatmentStatus
+      cost: string
+      planned_on: string | null
+      completed_on: string | null
       notes: string
       followup_advice: string
     }>
@@ -480,6 +518,10 @@ export const clinicApiService = {
       updates
     )
     return res.data
+  },
+
+  async deleteTreatment(treatmentId: number): Promise<void> {
+    await apiClient.delete(`/treatments/${treatmentId}`)
   },
 
   async getFollowUps(): Promise<DjangoFollowUpDto[]> {
