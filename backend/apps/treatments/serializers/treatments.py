@@ -4,6 +4,11 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.treatments.models import FollowUp, Treatment
+from apps.utils.xlib.validators import (
+    is_valid_tooth_number,
+    normalize_choice_value,
+    normalize_tooth_number,
+)
 
 
 def _ensure_same_clinic(clinic, **related):
@@ -36,6 +41,25 @@ class TreatmentSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = ("id", "clinic", "slug", "created_at", "updated_at")
+
+    def to_internal_value(self, data):
+        if hasattr(data, "items"):
+            data = dict(data.items())
+        else:
+            return super().to_internal_value(data)
+
+        if "status" in data and isinstance(data["status"], str):
+            data["status"] = normalize_choice_value(data["status"])
+        if "tooth_number" in data:
+            data["tooth_number"] = normalize_tooth_number(data["tooth_number"])
+        return super().to_internal_value(data)
+
+    def validate_tooth_number(self, value):
+        if not is_valid_tooth_number(value):
+            raise serializers.ValidationError(
+                "Tooth number must be between 1 and 32."
+            )
+        return value
 
     def validate(self, attrs):
         clinic = self.context["request"].user.clinic

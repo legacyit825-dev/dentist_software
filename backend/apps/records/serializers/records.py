@@ -8,6 +8,11 @@ from apps.records.models import (
     ToothRecord,
     Visit,
 )
+from apps.utils.xlib.validators import (
+    is_valid_tooth_number,
+    normalize_choice_value,
+    normalize_tooth_number,
+)
 
 
 def _ensure_same_clinic(clinic, **related):
@@ -89,6 +94,27 @@ class ToothRecordSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+    def to_internal_value(self, data):
+        if hasattr(data, "items"):
+            data = dict(data.items())
+        else:
+            return super().to_internal_value(data)
+
+        if "surface" in data and isinstance(data["surface"], str):
+            data["surface"] = normalize_choice_value(data["surface"]) or None
+        if "condition" in data and isinstance(data["condition"], str):
+            data["condition"] = normalize_choice_value(data["condition"])
+        if "tooth_number" in data:
+            data["tooth_number"] = normalize_tooth_number(data["tooth_number"])
+        return super().to_internal_value(data)
+
+    def validate_tooth_number(self, value):
+        if not is_valid_tooth_number(value):
+            raise serializers.ValidationError(
+                "Tooth number must be between 1 and 32."
+            )
+        return value
 
     def validate(self, attrs):
         clinic = self.context["request"].user.clinic
