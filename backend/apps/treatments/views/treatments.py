@@ -68,7 +68,8 @@ class TreatmentViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
         "patient__last_name",
         "service__name",
     ]
-    ordering_fields = ["planned_on", "completed_on", "created_at"]
+    ordering_fields = ["planned_on", "completed_on", "created_at", "id"]
+    ordering = ["-planned_on", "-created_at", "-id"]
 
     def get_queryset(self):
         queryset = super().get_queryset()

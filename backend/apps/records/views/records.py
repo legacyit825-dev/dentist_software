@@ -89,7 +89,8 @@ class ToothRecordViewSet(ClinicScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = ToothRecord.objects.select_related("patient", "visit")
     serializer_class = ToothRecordSerializer
     filter_backends = [filters.OrderingFilter]
-    ordering_fields = ["created_at", "tooth_number"]
+    ordering_fields = ["created_at", "id", "tooth_number"]
+    ordering = ["-created_at", "-id"]
 
     def get_queryset(self):
         queryset = super().get_queryset()
