@@ -39,6 +39,7 @@ export function DentalTreatmentChartWorkspace() {
     activeClinic
   )
   const canManageStaff = hasPermission(role, "clinic:manage_staff", activeClinic)
+  const canWriteBilling = hasPermission(role, "billing:write", activeClinic)
 
   const [manualPatientId, setManualPatientId] = useState("")
   const [selectedTeeth, setSelectedTeeth] = useState<number[]>([])
@@ -46,6 +47,7 @@ export function DentalTreatmentChartWorkspace() {
   const [multiSelectMode, setMultiSelectMode] = useState(false)
   const [editingTreatment, setEditingTreatment] =
     useState<DjangoTreatmentDto | null>(null)
+  const [lastCreatedInvoiceNumber, setLastCreatedInvoiceNumber] = useState("")
   const [notice, setNotice] = useState("")
   const [errorMessage, setErrorMessage] = useState("")
 
@@ -99,9 +101,16 @@ export function DentalTreatmentChartWorkspace() {
 
   const { data: patientVisits = [] } = useQuery({
     queryKey: ["clinic", clinicId, "visits", numericPatientId],
-    queryFn: () => clinicApiService.getVisits(),
+    queryFn: () =>
+      clinicApiService.getVisits({ patient: numericPatientId! }),
     enabled: Boolean(session && clinicId && numericPatientId && canClinicalRead),
-    select: (all) => all.filter((v) => v.patient === numericPatientId),
+  })
+
+  const { data: patientFollowUps = [] } = useQuery({
+    queryKey: ["clinic", clinicId, "follow-ups", numericPatientId],
+    queryFn: () => clinicApiService.getFollowUps(),
+    enabled: Boolean(session && clinicId && numericPatientId),
+    select: (all) => all.filter((fu) => fu.patient === numericPatientId),
   })
 
   const { data: medicalHistory = [] } = useQuery({
@@ -117,6 +126,9 @@ export function DentalTreatmentChartWorkspace() {
       }),
       queryClient.invalidateQueries({
         queryKey: ["clinic", clinicId, "treatments"],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["clinic", clinicId, "follow-ups"],
       }),
       queryClient.invalidateQueries({
         queryKey: ["clinic", clinicId, "dashboard-summary"],
@@ -252,11 +264,80 @@ export function DentalTreatmentChartWorkspace() {
     },
   })
 
+  const createInvoiceFromPlanMutation = useMutation({
+    mutationFn: async (itemsToBill: DjangoTreatmentDto[]) => {
+      if (!numericPatientId || itemsToBill.length === 0) {
+        throw new Error(t("noBillableTreatments"))
+      }
+      const created = await clinicApiService.createInvoice({
+        patient: numericPatientId,
+        items: itemsToBill.map((tx) => ({
+          treatment: tx.id,
+          service: tx.service,
+          quantity: 1,
+          unit_price: tx.cost,
+        })),
+      })
+      return clinicApiService.issueInvoice(created.id)
+    },
+    onSuccess: async (invoice, itemsToBill) => {
+      setErrorMessage("")
+      setLastCreatedInvoiceNumber(invoice.invoice_number)
+      setNotice(
+        t("invoiceCreatedNotice", {
+          number: invoice.invoice_number,
+          total: `$${invoice.total}`,
+          count: itemsToBill.length,
+        })
+      )
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["clinic", clinicId, "invoices"] }),
+        queryClient.invalidateQueries({
+          queryKey: ["clinic", clinicId, "dashboard-summary"],
+        }),
+      ])
+    },
+    onError: (err) => {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not create invoice."
+      )
+    },
+  })
+
+  const createFollowUpMutation = useMutation({
+    mutationFn: async (input: {
+      visitId: number | null
+      suggestedDate: string
+      reason: string
+    }) => {
+      if (!numericPatientId) {
+        throw new Error("Patient is required.")
+      }
+      return clinicApiService.createFollowUp({
+        patient: numericPatientId,
+        visit: input.visitId,
+        suggested_date: input.suggestedDate,
+        reason: input.reason,
+      })
+    },
+    onSuccess: async (created) => {
+      setErrorMessage("")
+      setNotice(t("followUpCreatedNotice", { date: created.suggested_date }))
+      await invalidateClinicalCaches()
+    },
+    onError: (err) => {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not schedule follow-up."
+      )
+    },
+  })
+
   function handlePatientChange(nextPatientId: string) {
     setManualPatientId(nextPatientId)
     setSelectedTeeth([])
     setFocusedTooth(null)
     setEditingTreatment(null)
+    setLastCreatedInvoiceNumber("")
     setNotice("")
     setErrorMessage("")
   }
@@ -460,13 +541,18 @@ export function DentalTreatmentChartWorkspace() {
             focusedTooth={focusedTooth}
             services={services}
             treatments={patientTreatments}
+            followUps={patientFollowUps}
             visits={patientVisits}
             staffList={staffList}
             currentUserId={session?.userId ?? ""}
             currentUserName={session?.fullName ?? ""}
             canManageStaff={canManageStaff}
             canWriteTreatments={canWriteTreatments}
+            canWriteBilling={canWriteBilling}
             isBusy={isBusy}
+            isCreatingInvoice={createInvoiceFromPlanMutation.isPending}
+            isSchedulingFollowUp={createFollowUpMutation.isPending}
+            lastCreatedInvoiceNumber={lastCreatedInvoiceNumber}
             editingTreatment={editingTreatment}
             onSetEditingTreatment={setEditingTreatment}
             onCreateTreatments={async (input) => {
@@ -486,6 +572,12 @@ export function DentalTreatmentChartWorkspace() {
             }}
             onDeleteTreatment={async (treatmentId) => {
               await deleteTreatmentMutation.mutateAsync(treatmentId)
+            }}
+            onCreateInvoiceFromTreatments={async (itemsToBill) => {
+              await createInvoiceFromPlanMutation.mutateAsync(itemsToBill)
+            }}
+            onCreateFollowUp={async (input) => {
+              await createFollowUpMutation.mutateAsync(input)
             }}
           />
         </>

@@ -8,6 +8,15 @@ import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
+import {
+  decodeToothRecordCondition,
+  encodeToothConditionPayload,
+  ODONTOGRAM_CONDITIONS,
+  stripRecordTags,
+  TOOTH_SURFACES,
+  type OdontogramConditionId,
+  type ToothSurfaceId,
+} from "@/components/dental-chart/odontogramData"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -47,8 +56,8 @@ export default function ClinicClinicalRecordsPage() {
 
   const [toothPatientId, setToothPatientId] = useState("")
   const [toothNumber, setToothNumber] = useState("19")
-  const [surface, setSurface] = useState("Occlusal")
-  const [condition, setCondition] = useState("")
+  const [surface, setSurface] = useState<"" | ToothSurfaceId>("occlusal")
+  const [condition, setCondition] = useState<OdontogramConditionId>("cavity")
   const [toothNotes, setToothNotes] = useState("")
 
   const { data: visits = [] } = useQuery({
@@ -93,15 +102,19 @@ export default function ClinicClinicalRecordsPage() {
 
   async function handleCreateToothRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!toothPatientId || !toothNumber.trim() || !condition.trim()) return
+    if (!toothPatientId || !toothNumber.trim()) return
+    const encoded = encodeToothConditionPayload(
+      condition,
+      surface ? [surface] : [],
+      toothNotes
+    )
     await clinicApiService.createToothRecord({
       patient: Number(toothPatientId),
       tooth_number: toothNumber.trim(),
-      surface: surface.trim(),
-      condition: condition.trim(),
-      notes: toothNotes.trim(),
+      surface: encoded.surface,
+      condition: encoded.condition,
+      notes: encoded.notes,
     })
-    setCondition("")
     setToothNotes("")
     setToothDialogOpen(false)
     await queryClient.invalidateQueries({
@@ -214,31 +227,42 @@ export default function ClinicClinicalRecordsPage() {
               {toothRecords.length === 0 ? (
                 <p className="text-sm text-[#64748B]">{t("noToothRecords")}</p>
               ) : (
-                toothRecords.map((tr) => (
-                  <div
-                    key={tr.id}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[#16324F]">
-                          {patientMap.get(tr.patient) ??
-                            `${tCommon("patient")} #${tr.patient}`}
+                toothRecords.map((tr) => {
+                  const decodedCond = decodeToothRecordCondition(tr)
+                  const cleanNotes = stripRecordTags(tr.notes)
+                  return (
+                    <div
+                      key={tr.id}
+                      className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/dashboard/treatment-plans?patientId=${tr.patient}`}
+                            className="text-sm font-semibold text-[#16324F] hover:text-[#087E8B] hover:underline"
+                          >
+                            {patientMap.get(tr.patient) ??
+                              `${tCommon("patient")} #${tr.patient}`}
+                          </Link>
+                          <Badge>{t("toothBadge", { num: tr.tooth_number })}</Badge>
+                          {tr.surface ? (
+                            <Badge variant="outline">
+                              {tr.surface === "whole"
+                                ? "whole"
+                                : tOdont(`surfaces.${tr.surface}` as never)}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <span className="text-xs font-medium text-[#087E8B]">
+                          {tOdont(`conditions.${decodedCond}`)}
                         </span>
-                        <Badge>{t("toothBadge", { num: tr.tooth_number })}</Badge>
-                        {tr.surface ? (
-                          <Badge variant="outline">{tr.surface}</Badge>
-                        ) : null}
                       </div>
-                      <span className="text-xs font-medium text-[#087E8B]">
-                        {tr.condition}
-                      </span>
+                      {cleanNotes ? (
+                        <p className="mt-2 text-xs text-[#64748B]">{cleanNotes}</p>
+                      ) : null}
                     </div>
-                    {tr.notes ? (
-                      <p className="mt-2 text-xs text-[#64748B]">{tr.notes}</p>
-                    ) : null}
-                  </div>
-                ))
+                  )
+                })
               )}
             </CardContent>
           </Card>
@@ -381,23 +405,40 @@ export default function ClinicClinicalRecordsPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="tr-surf">{t("surfaceLabel")}</Label>
-                  <Input
+                  <select
                     id="tr-surf"
                     value={surface}
-                    onChange={(e) => setSurface(e.target.value)}
-                    placeholder="Occlusal"
-                  />
+                    onChange={(e) =>
+                      setSurface(e.target.value as "" | ToothSurfaceId)
+                    }
+                    className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
+                  >
+                    <option value="">—</option>
+                    {TOOTH_SURFACES.map((s) => (
+                      <option key={s} value={s}>
+                        {tOdont(`surfaces.${s}`)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="tr-cond">{t("conditionRequired")}</Label>
-                <Input
+                <select
                   id="tr-cond"
                   value={condition}
-                  onChange={(e) => setCondition(e.target.value)}
-                  placeholder={t("conditionPlaceholder")}
+                  onChange={(e) =>
+                    setCondition(e.target.value as OdontogramConditionId)
+                  }
                   required
-                />
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F]"
+                >
+                  {ODONTOGRAM_CONDITIONS.map((cond) => (
+                    <option key={cond.id} value={cond.id}>
+                      [{cond.code}] {tOdont(`conditions.${cond.id}`)}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="tr-notes">{tCommon("notes")}</Label>

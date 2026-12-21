@@ -28,6 +28,33 @@ function unwrapPaginated<T>(data: PaginatedResponse<T> | T[]): T[] {
   return Array.isArray(data?.results) ? data.results : []
 }
 
+async function fetchAllPages<T>(
+  path: string,
+  params?: Record<string, string | number | undefined>,
+  maxPages = 25
+): Promise<T[]> {
+  const collected: T[] = []
+  let page = 1
+
+  while (page <= maxPages) {
+    const res = await apiClient.get<PaginatedResponse<T> | T[]>(path, {
+      params: page === 1 ? params : { ...params, page },
+    })
+    const payload = res.data
+    if (Array.isArray(payload)) {
+      collected.push(...payload)
+      break
+    }
+    if (Array.isArray(payload?.results)) {
+      collected.push(...payload.results)
+    }
+    if (!payload?.next) break
+    page += 1
+  }
+
+  return collected
+}
+
 export interface DjangoPatientDto {
   id: number
   clinic: number
@@ -211,11 +238,10 @@ export interface DjangoFollowUpDto {
 export const clinicApiService = {
   // Patients
   async getPatients(search?: string): Promise<DjangoPatientDto[]> {
-    const res = await apiClient.get<PaginatedResponse<DjangoPatientDto> | DjangoPatientDto[]>(
+    return fetchAllPages<DjangoPatientDto>(
       "/patients",
-      { params: search ? { search } : undefined }
+      search ? { search } : undefined
     )
-    return unwrapPaginated(res.data)
   },
 
   async createPatient(input: {
@@ -345,10 +371,7 @@ export const clinicApiService = {
 
   // Services catalog
   async getServices(): Promise<DjangoServiceDto[]> {
-    const res = await apiClient.get<
-      PaginatedResponse<DjangoServiceDto> | DjangoServiceDto[]
-    >("/services")
-    return unwrapPaginated(res.data)
+    return fetchAllPages<DjangoServiceDto>("/services")
   },
 
   async createService(input: {
@@ -379,11 +402,12 @@ export const clinicApiService = {
   },
 
   // Clinical Records (Visits, Tooth Records, Prescriptions)
-  async getVisits(): Promise<DjangoVisitDto[]> {
-    const res = await apiClient.get<
-      PaginatedResponse<DjangoVisitDto> | DjangoVisitDto[]
-    >("/records/visits")
-    return unwrapPaginated(res.data)
+  async getVisits(params?: {
+    patient?: number
+    dentist?: number
+    date?: string
+  }): Promise<DjangoVisitDto[]> {
+    return fetchAllPages<DjangoVisitDto>("/records/visits", params)
   },
 
   async createVisit(input: {
@@ -404,10 +428,7 @@ export const clinicApiService = {
     visit?: number
     tooth_number?: number
   }): Promise<DjangoToothRecordDto[]> {
-    const res = await apiClient.get<
-      PaginatedResponse<DjangoToothRecordDto> | DjangoToothRecordDto[]
-    >("/records/tooth-records", { params })
-    return unwrapPaginated(res.data)
+    return fetchAllPages<DjangoToothRecordDto>("/records/tooth-records", params)
   },
 
   async createToothRecord(input: {
@@ -475,10 +496,7 @@ export const clinicApiService = {
     dentist?: number
     status?: string
   }): Promise<DjangoTreatmentDto[]> {
-    const res = await apiClient.get<
-      PaginatedResponse<DjangoTreatmentDto> | DjangoTreatmentDto[]
-    >("/treatments", { params })
-    return unwrapPaginated(res.data)
+    return fetchAllPages<DjangoTreatmentDto>("/treatments", params)
   },
 
   async createTreatment(input: {
@@ -524,11 +542,21 @@ export const clinicApiService = {
     await apiClient.delete(`/treatments/${treatmentId}`)
   },
 
-  async getFollowUps(): Promise<DjangoFollowUpDto[]> {
-    const res = await apiClient.get<
-      PaginatedResponse<DjangoFollowUpDto> | DjangoFollowUpDto[]
-    >("/treatments/follow-ups")
-    return unwrapPaginated(res.data)
+  async getFollowUps(params?: { status?: string }): Promise<DjangoFollowUpDto[]> {
+    return fetchAllPages<DjangoFollowUpDto>("/treatments/follow-ups", params)
+  },
+
+  async createFollowUp(input: {
+    patient: number
+    visit?: number | null
+    suggested_date: string
+    reason: string
+  }): Promise<DjangoFollowUpDto> {
+    const res = await apiClient.post<DjangoFollowUpDto>(
+      "/treatments/follow-ups",
+      input
+    )
+    return res.data
   },
 
   // Billing (Invoices & Payments)
@@ -541,10 +569,7 @@ export const clinicApiService = {
     to?: string
     ordering?: string
   }): Promise<DjangoInvoiceDto[]> {
-    const res = await apiClient.get<
-      PaginatedResponse<DjangoInvoiceDto> | DjangoInvoiceDto[]
-    >("/billing", { params })
-    return unwrapPaginated(res.data)
+    return fetchAllPages<DjangoInvoiceDto>("/billing", params)
   },
 
   async getInvoice(invoiceId: number): Promise<DjangoInvoiceDto> {
@@ -598,10 +623,7 @@ export const clinicApiService = {
       typeof paramsOrInvoiceId === "number"
         ? { invoice: paramsOrInvoiceId }
         : paramsOrInvoiceId
-    const res = await apiClient.get<
-      PaginatedResponse<DjangoPaymentDto> | DjangoPaymentDto[]
-    >("/billing/payments", { params })
-    return unwrapPaginated(res.data)
+    return fetchAllPages<DjangoPaymentDto>("/billing/payments", params)
   },
 
   async createPayment(input: {

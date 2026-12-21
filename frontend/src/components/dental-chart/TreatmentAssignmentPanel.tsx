@@ -1,12 +1,15 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
+import Link from "next/link"
 import {
+  CalendarPlus,
   CheckCircle2,
   ClipboardCheck,
   DollarSign,
   Pencil,
   Plus,
+  Receipt,
   Trash2,
 } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -26,6 +29,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type {
+  DjangoFollowUpDto,
   DjangoServiceDto,
   DjangoStaffDto,
   DjangoTreatmentDto,
@@ -39,13 +43,18 @@ interface TreatmentAssignmentPanelProps {
   focusedTooth: number | null
   services: DjangoServiceDto[]
   treatments: DjangoTreatmentDto[]
+  followUps: DjangoFollowUpDto[]
   visits: DjangoVisitDto[]
   staffList: DjangoStaffDto[]
   currentUserId: string
   currentUserName: string
   canManageStaff: boolean
   canWriteTreatments: boolean
+  canWriteBilling: boolean
   isBusy: boolean
+  isCreatingInvoice: boolean
+  isSchedulingFollowUp: boolean
+  lastCreatedInvoiceNumber: string
   editingTreatment: DjangoTreatmentDto | null
   onSetEditingTreatment: (tx: DjangoTreatmentDto | null) => void
   onCreateTreatments: (input: {
@@ -78,6 +87,12 @@ interface TreatmentAssignmentPanelProps {
     status: DjangoTreatmentStatus
   ) => Promise<void>
   onDeleteTreatment: (treatmentId: number) => Promise<void>
+  onCreateInvoiceFromTreatments: (treatments: DjangoTreatmentDto[]) => Promise<void>
+  onCreateFollowUp: (input: {
+    visitId: number | null
+    suggestedDate: string
+    reason: string
+  }) => Promise<void>
 }
 
 function TreatmentFormInner({
@@ -487,24 +502,52 @@ export function TreatmentAssignmentPanel(props: TreatmentAssignmentPanelProps) {
     focusedTooth,
     services,
     treatments,
+    followUps,
     visits,
     staffList,
     currentUserId,
     currentUserName,
     canManageStaff,
     canWriteTreatments,
+    canWriteBilling,
     isBusy,
+    isCreatingInvoice,
+    isSchedulingFollowUp,
+    lastCreatedInvoiceNumber,
     editingTreatment,
     onSetEditingTreatment,
     onCreateTreatments,
     onUpdateTreatment,
     onChangeTreatmentStatus,
     onDeleteTreatment,
+    onCreateInvoiceFromTreatments,
+    onCreateFollowUp,
   } = props
 
   const t = useTranslations("DashboardPages.odontogram")
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+  const [followUpDate, setFollowUpDate] = useState(() => {
+    const nextWeek = new Date(Date.now() + 7 * 86400_000)
+    return nextWeek.toISOString().slice(0, 10)
+  })
+  const [followUpReason, setFollowUpReason] = useState("")
+  const [followUpVisitId, setFollowUpVisitId] = useState("")
   const serviceMap = new Map(services.map((s) => [s.id, s.name]))
+
+  const billableTreatments = treatments.filter(
+    (tx) => tx.status !== "cancelled"
+  )
+
+  async function handleFollowUpSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!followUpReason.trim() || !followUpDate || isSchedulingFollowUp) return
+    await onCreateFollowUp({
+      visitId: followUpVisitId ? Number(followUpVisitId) : null,
+      suggestedDate: followUpDate,
+      reason: followUpReason.trim(),
+    })
+    setFollowUpReason("")
+  }
 
   // Summary metrics (computed dynamically from live DB treatments for current patient)
   const plannedCount = treatments.filter(
@@ -613,13 +656,46 @@ export function TreatmentAssignmentPanel(props: TreatmentAssignmentPanelProps) {
             canWriteTreatments && patientId ? "xl:col-span-6" : "xl:col-span-12"
           }`}
         >
-          <CardHeader className="px-5 pb-3">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3">
             <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
               <CheckCircle2 className="size-4 text-[#087E8B]" />
               <span>
                 {t("patientPlanListTitle", { count: treatments.length })}
               </span>
             </CardTitle>
+
+            {canWriteBilling ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {lastCreatedInvoiceNumber ? (
+                  <Link href="/dashboard/billing">
+                    <Badge className="cursor-pointer font-mono text-[11px]">
+                      {lastCreatedInvoiceNumber} · {t("openBillingLink")}
+                    </Badge>
+                  </Link>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={
+                    isBusy ||
+                    isCreatingInvoice ||
+                    billableTreatments.length === 0
+                  }
+                  onClick={() =>
+                    void onCreateInvoiceFromTreatments(billableTreatments)
+                  }
+                  className="h-8 border-[#087E8B]/40 bg-white px-3 text-xs text-[#087E8B] hover:bg-[#DFF5F5]"
+                >
+                  <Receipt className="size-3.5" />
+                  <span>
+                    {isCreatingInvoice
+                      ? t("creatingInvoiceBtn")
+                      : t("createInvoiceBtn")}
+                  </span>
+                </Button>
+              </div>
+            ) : null}
           </CardHeader>
           <CardContent className="space-y-2.5 px-5">
             {treatments.length === 0 ? (
@@ -754,6 +830,115 @@ export function TreatmentAssignmentPanel(props: TreatmentAssignmentPanelProps) {
           </CardContent>
         </Card>
       </div>
+
+      {/* Patient Follow-Up Schedule Integration (/v1/treatments/follow-ups/) */}
+      {patientId ? (
+        <Card className="rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0">
+          <CardHeader className="px-5 pb-3">
+            <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#16324F]">
+              <CalendarPlus className="size-4 text-[#087E8B]" />
+              <span>{t("followUpSectionTitle", { count: followUps.length })}</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-5 px-5 lg:grid-cols-12">
+            {canWriteTreatments ? (
+              <form
+                onSubmit={handleFollowUpSubmit}
+                className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 lg:col-span-5"
+              >
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="fu-date" className="text-xs text-[#16324F]">
+                      {t("followUpDateLabel")}
+                    </Label>
+                    <Input
+                      id="fu-date"
+                      type="date"
+                      value={followUpDate}
+                      onChange={(e) => setFollowUpDate(e.target.value)}
+                      className="h-8 border-[#E2E8F0] bg-white text-xs"
+                      required
+                    />
+                  </div>
+                  {visits.length > 0 ? (
+                    <div className="space-y-1">
+                      <Label htmlFor="fu-visit" className="text-xs text-[#16324F]">
+                        {t("visitOptional")}
+                      </Label>
+                      <select
+                        id="fu-visit"
+                        value={followUpVisitId}
+                        onChange={(e) => setFollowUpVisitId(e.target.value)}
+                        className="h-8 w-full rounded-md border border-[#E2E8F0] bg-white px-2 text-xs text-[#16324F]"
+                      >
+                        <option value="">{t("noLinkedVisit")}</option>
+                        {visits.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.visit_date}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="fu-reason" className="text-xs text-[#16324F]">
+                    {t("followUpReasonLabel")}
+                  </Label>
+                  <Input
+                    id="fu-reason"
+                    value={followUpReason}
+                    onChange={(e) => setFollowUpReason(e.target.value)}
+                    placeholder={t("followUpReasonPlaceholder")}
+                    className="h-8 border-[#E2E8F0] bg-white text-xs"
+                    required
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={isSchedulingFollowUp}
+                  className="h-8 w-full bg-[#16324F] text-xs text-white hover:bg-[#16324F]/90"
+                >
+                  {isSchedulingFollowUp
+                    ? t("schedulingFollowUp")
+                    : t("scheduleFollowUpBtn")}
+                </Button>
+              </form>
+            ) : null}
+
+            <div
+              className={`space-y-2 ${
+                canWriteTreatments ? "lg:col-span-7" : "lg:col-span-12"
+              }`}
+            >
+              {followUps.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs text-[#64748B]">
+                  {t("noFollowUps")}
+                </p>
+              ) : (
+                <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] px-3.5">
+                  {followUps.map((fu) => (
+                    <div
+                      key={fu.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                    >
+                      <div>
+                        <p className="font-semibold text-[#16324F]">
+                          {fu.reason}
+                        </p>
+                        <p className="text-[#64748B]">{fu.suggested_date}</p>
+                      </div>
+                      <Badge variant="outline">{fu.status}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   )
 }
