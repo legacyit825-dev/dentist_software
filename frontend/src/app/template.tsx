@@ -26,7 +26,7 @@ export default function Template({ children }: { children: ReactNode }) {
             y: 0,
             duration: scaledDuration(MOTION_CONFIG.durations.routeEnter),
             ease: MOTION_CONFIG.eases.out,
-            clearProps: "transform",
+            clearProps: "opacity,transform",
             onComplete: () => {
               refreshScrollTriggersSafe()
             },

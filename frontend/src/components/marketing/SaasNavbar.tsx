@@ -58,20 +58,24 @@ export function SaasNavbar() {
     return () => window.removeEventListener("scroll", handleScroll)
   }, [])
 
-  // Calm slide-in on mount
+  // Calm slide-in on mount (keeps opacity at 1 so navigation is never hidden)
   useGSAP(
     () => {
       const header = headerRef.current
       if (!header) return
       const mm = gsap.matchMedia()
       mm.add(MOTION_CONFIG.media.motionAllowed, () => {
-        gsap.from(header, {
-          y: -14,
-          opacity: 0,
-          duration: scaledDuration(0.5),
-          ease: MOTION_CONFIG.eases.out,
-          clearProps: "transform",
-        })
+        gsap.fromTo(
+          header,
+          { y: -10, opacity: 1 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: scaledDuration(0.42),
+            ease: MOTION_CONFIG.eases.out,
+            clearProps: "opacity,transform",
+          }
+        )
       })
     },
     { scope: headerRef }
@@ -206,7 +210,7 @@ export function SaasNavbar() {
     <header
       ref={headerRef}
       className={cn(
-        "sticky top-0 z-40 w-full border-b border-[#E2E8F0] transition-all duration-300",
+        "sticky top-0 z-40 w-full border-b border-[#E2E8F0] transition-[background-color,box-shadow,border-color] duration-300",
         scrolled
           ? "bg-white/90 shadow-sm backdrop-blur-md"
           : "bg-white shadow-none"

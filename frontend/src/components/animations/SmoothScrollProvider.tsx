@@ -12,7 +12,11 @@ declare global {
   }
 }
 
-export default function SmoothScrollProvider({ children }: { children: ReactNode }) {
+export default function SmoothScrollProvider({
+  children,
+}: {
+  children?: ReactNode
+}) {
   useEffect(() => {
     const reducedQuery = window.matchMedia(MOTION_CONFIG.media.reducedMotion)
     if (reducedQuery.matches) {

@@ -9,5 +9,10 @@ const SmoothScrollProvider = dynamic(
 )
 
 export function LenisClientWrapper({ children }: { children: ReactNode }) {
-  return <SmoothScrollProvider>{children}</SmoothScrollProvider>
+  return (
+    <>
+      <SmoothScrollProvider />
+      {children}
+    </>
+  )
 }
