@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   ArrowRight,
   Building2,
@@ -36,6 +36,7 @@ function getUserInitials(name: string, email: string): string {
 }
 
 export function SaasNavbar() {
+  const pathname = usePathname()
   const router = useRouter()
   const tNav = useTranslations("SaasNav")
   const tBrand = useTranslations("SaasBrand")
@@ -168,6 +169,33 @@ export function SaasNavbar() {
     }
   }, [profileMenuOpen])
 
+  function handleLogoClick(event: ReactMouseEvent<HTMLAnchorElement>) {
+    setMobileMenuOpen(false)
+    setProfileMenuOpen(false)
+
+    if (pathname !== "/") return
+
+    event.preventDefault()
+    if (window.location.hash) {
+      window.history.replaceState(null, "", "/")
+    }
+
+    const reduced = window.matchMedia(MOTION_CONFIG.media.reducedMotion).matches
+    if (reduced) {
+      window.scrollTo({ top: 0, behavior: "auto" })
+      return
+    }
+    if (window.__lenis) {
+      window.__lenis.scrollTo(0, { duration: 0.9 })
+      return
+    }
+    gsap.to(window, {
+      scrollTo: { y: 0 },
+      duration: 0.85,
+      ease: MOTION_CONFIG.eases.out,
+    })
+  }
+
   function handleAnchorClick(
     event: ReactMouseEvent<HTMLAnchorElement>,
     href: string
@@ -224,6 +252,7 @@ export function SaasNavbar() {
       >
         <Link
           href="/"
+          onClick={handleLogoClick}
           className="rounded-md focus-visible:outline-2 focus-visible:outline-[#087E8B]"
           aria-label={tBrand("homeAria")}
         >
