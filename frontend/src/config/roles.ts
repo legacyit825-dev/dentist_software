@@ -321,6 +321,13 @@ export function getNavItemsForRole(
         requiredPermission: "prescriptions:read",
         icon: "pill",
       },
+      {
+        id: "settings",
+        label: "Settings",
+        href: "/dashboard/settings",
+        requiredPermission: "clinic:view_overview",
+        icon: "settings",
+      },
     ]
   }
 
@@ -359,6 +366,13 @@ export function getNavItemsForRole(
       href: "/dashboard/billing",
       requiredPermission: "billing:read",
       icon: "receipt",
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      href: "/dashboard/settings",
+      requiredPermission: "clinic:view_overview",
+      icon: "settings",
     },
   ]
 

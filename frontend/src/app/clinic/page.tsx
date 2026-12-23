@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowRight,
+  ArrowUpRight,
   Calendar,
   ClipboardList,
   FileText,
@@ -18,6 +19,10 @@ import { InteractiveCard } from "@/components/animations/InteractiveCard"
 import { StaggerGroup } from "@/components/animations/StaggerGroup"
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
+import {
+  buildTimelineSeries,
+  OverviewSparkline,
+} from "@/components/dashboard/OverviewSparkline"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -44,6 +49,7 @@ export default function ClinicDashboardPage() {
   const canTreatmentPlans = hasPermission(role, "treatment_plans:read", activeClinic)
   const canPrescriptions = hasPermission(role, "prescriptions:read", activeClinic)
   const canManageStaff = hasPermission(role, "clinic:manage_staff", activeClinic)
+  const canManageTreatments = hasPermission(role, "treatments:manage", activeClinic)
   const canCheckins = hasPermission(role, "checkins:manage", activeClinic)
 
   const { data: patients = [] } = useQuery({
@@ -98,6 +104,33 @@ export default function ClinicDashboardPage() {
     (a) => a.status === "checked_in" || a.status === "in_progress"
   ).length
 
+  const patientSeries = buildTimelineSeries(
+    patients.map((p) => p.created_at),
+    patients.length
+  )
+  const appointmentSeries = buildTimelineSeries(
+    appointments.map((a) => a.starts_at || a.created_at),
+    appointments.length
+  )
+  const visitSeries = buildTimelineSeries(
+    visits.map((v) => v.visit_date || v.created_at),
+    visits.length
+  )
+  const treatmentSeries = buildTimelineSeries(
+    treatments.map((tr) => tr.planned_on || tr.created_at),
+    treatments.length
+  )
+  const activeCheckinSeries = buildTimelineSeries(
+    appointments
+      .filter((a) => a.status === "checked_in" || a.status === "in_progress")
+      .map((a) => a.starts_at || a.created_at),
+    activeAppointmentsCount
+  )
+  const serviceSeries = buildTimelineSeries(
+    services.map((s) => s.created_at),
+    services.length
+  )
+
   const roleLabel = role ? tShell(`roles.${role}`) : tCommon("clinicFallback")
   const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
 
@@ -136,142 +169,280 @@ export default function ClinicDashboardPage() {
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
           >
             {canPatients ? (
-              <InteractiveCard tilt={false}>
-                <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
-                  <CardContent className="flex items-center justify-between px-6">
-                    <div>
-                      <p className="text-xs font-medium text-[#64748B]">
-                        {role === "DENTIST"
+              <Link
+                href="/dashboard/patients"
+                className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-[#087E8B]"
+              >
+                <InteractiveCard tilt={false} className="h-full">
+                  <Card className="flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#E2E8F0] bg-white pt-5 pb-0 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                    <CardContent className="px-5 pb-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div
+                            data-card-icon
+                            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#DFF5F5] text-[#087E8B]"
+                          >
+                            <Users className="size-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-medium text-[#64748B]">
+                              {role === "DENTIST"
+                                ? t("clinicPatients")
+                                : t("registeredPatients")}
+                            </p>
+                            <div className="mt-1 flex items-baseline gap-2">
+                              <p className="text-2xl font-semibold text-[#16324F]">
+                                <Counter value={patients.length} immediate />
+                              </p>
+                              <span className="truncate text-[11px] font-medium text-[#087E8B]">
+                                {t("scopedTo", { name: clinicName })}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <ArrowUpRight className="size-4 shrink-0 text-[#64748B]/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#087E8B]" />
+                      </div>
+                    </CardContent>
+                    <OverviewSparkline
+                      data={patientSeries}
+                      label={
+                        role === "DENTIST"
                           ? t("clinicPatients")
-                          : t("registeredPatients")}
-                      </p>
-                      <p className="mt-1 text-2xl font-semibold text-[#16324F]">
-                        <Counter value={patients.length} immediate />
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#087E8B]">
-                        {t("scopedTo", { name: clinicName })}
-                      </p>
-                    </div>
-                    <div
-                      data-card-icon
-                      className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]"
-                    >
-                      <Users className="size-5" />
-                    </div>
-                  </CardContent>
-                </Card>
-              </InteractiveCard>
+                          : t("registeredPatients")
+                      }
+                    />
+                  </Card>
+                </InteractiveCard>
+              </Link>
             ) : null}
 
             {canAppointments ? (
-              <InteractiveCard tilt={false}>
-                <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
-                  <CardContent className="flex items-center justify-between px-6">
-                    <div>
-                      <p className="text-xs font-medium text-[#64748B]">
-                        {t("appointments")}
-                      </p>
-                      <p className="mt-1 text-2xl font-semibold text-[#16324F]">
-                        <Counter value={appointments.length} immediate />
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#64748B]">
-                        {t("activeInClinic", { count: activeAppointmentsCount })}
-                      </p>
-                    </div>
-                    <div
-                      data-card-icon
-                      className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]"
-                    >
-                      <Calendar className="size-5" />
-                    </div>
-                  </CardContent>
-                </Card>
-              </InteractiveCard>
+              <Link
+                href="/dashboard/appointments"
+                className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-[#087E8B]"
+              >
+                <InteractiveCard tilt={false} className="h-full">
+                  <Card className="flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#E2E8F0] bg-white pt-5 pb-0 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                    <CardContent className="px-5 pb-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div
+                            data-card-icon
+                            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#DFF5F5] text-[#087E8B]"
+                          >
+                            <Calendar className="size-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-medium text-[#64748B]">
+                              {t("appointments")}
+                            </p>
+                            <div className="mt-1 flex items-baseline gap-2">
+                              <p className="text-2xl font-semibold text-[#16324F]">
+                                <Counter value={appointments.length} immediate />
+                              </p>
+                              <span className="truncate text-[11px] font-medium text-[#087E8B]">
+                                {t("activeInClinic", {
+                                  count: activeAppointmentsCount,
+                                })}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <ArrowUpRight className="size-4 shrink-0 text-[#64748B]/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#087E8B]" />
+                      </div>
+                    </CardContent>
+                    <OverviewSparkline
+                      data={appointmentSeries}
+                      label={t("appointments")}
+                    />
+                  </Card>
+                </InteractiveCard>
+              </Link>
             ) : null}
 
             {canClinical ? (
-              <InteractiveCard tilt={false}>
-                <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
-                  <CardContent className="flex items-center justify-between px-6">
-                    <div>
-                      <p className="text-xs font-medium text-[#64748B]">
-                        {t("clinicalVisits")}
-                      </p>
-                      <p className="mt-1 text-2xl font-semibold text-[#16324F]">
-                        <Counter value={visits.length} immediate />
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#64748B]">
-                        {canPrescriptions
-                          ? t("prescriptionsCount", { count: prescriptions.length })
-                          : t("clinicalEntries")}
-                      </p>
-                    </div>
-                    <div
-                      data-card-icon
-                      className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]"
-                    >
-                      <FileText className="size-5" />
-                    </div>
-                  </CardContent>
-                </Card>
-              </InteractiveCard>
+              <Link
+                href="/dashboard/clinical"
+                className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-[#087E8B]"
+              >
+                <InteractiveCard tilt={false} className="h-full">
+                  <Card className="flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#E2E8F0] bg-white pt-5 pb-0 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                    <CardContent className="px-5 pb-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div
+                            data-card-icon
+                            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#DFF5F5] text-[#087E8B]"
+                          >
+                            <FileText className="size-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-medium text-[#64748B]">
+                              {t("clinicalVisits")}
+                            </p>
+                            <div className="mt-1 flex items-baseline gap-2">
+                              <p className="text-2xl font-semibold text-[#16324F]">
+                                <Counter value={visits.length} immediate />
+                              </p>
+                              <span className="truncate text-[11px] font-medium text-[#64748B]">
+                                {canPrescriptions
+                                  ? t("prescriptionsCount", {
+                                      count: prescriptions.length,
+                                    })
+                                  : t("clinicalEntries")}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <ArrowUpRight className="size-4 shrink-0 text-[#64748B]/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#087E8B]" />
+                      </div>
+                    </CardContent>
+                    <OverviewSparkline
+                      data={visitSeries}
+                      label={t("clinicalVisits")}
+                    />
+                  </Card>
+                </InteractiveCard>
+              </Link>
             ) : null}
 
             {canTreatmentPlans ? (
-              <InteractiveCard tilt={false}>
-                <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
-                  <CardContent className="flex items-center justify-between px-6">
-                    <div>
-                      <p className="text-xs font-medium text-[#64748B]">
-                        {t("treatmentPlans")}
-                      </p>
-                      <p className="mt-1 text-2xl font-semibold text-[#16324F]">
-                        <Counter value={treatments.length} immediate />
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#64748B]">
-                        {t("activeCount", {
-                          count: treatments.filter(
-                            (tr) =>
-                              tr.status !== "completed" && tr.status !== "cancelled"
-                          ).length,
-                        })}
-                      </p>
-                    </div>
-                    <div
-                      data-card-icon
-                      className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]"
-                    >
-                      <ClipboardList className="size-5" />
-                    </div>
-                  </CardContent>
-                </Card>
-              </InteractiveCard>
+              <Link
+                href="/dashboard/treatment-plans"
+                className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-[#087E8B]"
+              >
+                <InteractiveCard tilt={false} className="h-full">
+                  <Card className="flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#E2E8F0] bg-white pt-5 pb-0 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                    <CardContent className="px-5 pb-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div
+                            data-card-icon
+                            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#DFF5F5] text-[#087E8B]"
+                          >
+                            <ClipboardList className="size-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-medium text-[#64748B]">
+                              {t("treatmentPlans")}
+                            </p>
+                            <div className="mt-1 flex items-baseline gap-2">
+                              <p className="text-2xl font-semibold text-[#16324F]">
+                                <Counter value={treatments.length} immediate />
+                              </p>
+                              <span className="truncate text-[11px] font-medium text-[#087E8B]">
+                                {t("activeCount", {
+                                  count: treatments.filter(
+                                    (tr) =>
+                                      tr.status !== "completed" &&
+                                      tr.status !== "cancelled"
+                                  ).length,
+                                })}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <ArrowUpRight className="size-4 shrink-0 text-[#64748B]/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#087E8B]" />
+                      </div>
+                    </CardContent>
+                    <OverviewSparkline
+                      data={treatmentSeries}
+                      label={t("treatmentPlans")}
+                    />
+                  </Card>
+                </InteractiveCard>
+              </Link>
+            ) : null}
+
+            {canCheckins && !canClinical ? (
+              <Link
+                href="/dashboard/check-ins"
+                className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-[#087E8B]"
+              >
+                <InteractiveCard tilt={false} className="h-full">
+                  <Card className="flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#E2E8F0] bg-white pt-5 pb-0 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                    <CardContent className="px-5 pb-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div
+                            data-card-icon
+                            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#DFF5F5] text-[#087E8B]"
+                          >
+                            <UserCheck className="size-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-medium text-[#64748B]">
+                              {tShell("nav.checkIns")}
+                            </p>
+                            <div className="mt-1 flex items-baseline gap-2">
+                              <p className="text-2xl font-semibold text-[#16324F]">
+                                <Counter
+                                  value={activeAppointmentsCount}
+                                  immediate
+                                />
+                              </p>
+                              <span className="truncate text-[11px] font-medium text-[#087E8B]">
+                                {t("openCheckInsBtn")}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <ArrowUpRight className="size-4 shrink-0 text-[#64748B]/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#087E8B]" />
+                      </div>
+                    </CardContent>
+                    <OverviewSparkline
+                      data={activeCheckinSeries}
+                      label={tShell("nav.checkIns")}
+                    />
+                  </Card>
+                </InteractiveCard>
+              </Link>
             ) : null}
 
             {!canClinical ? (
-              <InteractiveCard tilt={false}>
-                <Card className="h-full rounded-xl border border-[#E2E8F0] bg-white py-5 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
-                  <CardContent className="flex items-center justify-between px-6">
-                    <div>
-                      <p className="text-xs font-medium text-[#64748B]">
-                        {t("clinicServices")}
-                      </p>
-                      <p className="mt-1 text-2xl font-semibold text-[#16324F]">
-                        <Counter value={services.length} immediate />
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#64748B]">
-                        {t("activeCatalog")}
-                      </p>
-                    </div>
-                    <div
-                      data-card-icon
-                      className="flex size-10 items-center justify-center rounded-lg bg-[#DFF5F5] text-[#087E8B]"
-                    >
-                      <Stethoscope className="size-5" />
-                    </div>
-                  </CardContent>
-                </Card>
-              </InteractiveCard>
+              <Link
+                href={
+                  canManageTreatments
+                    ? "/dashboard/treatments"
+                    : "/dashboard/appointments"
+                }
+                className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-[#087E8B]"
+              >
+                <InteractiveCard tilt={false} className="h-full">
+                  <Card className="flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#E2E8F0] bg-white pt-5 pb-0 ring-0 transition-colors hover:border-[#087E8B]/40 hover:shadow-xs">
+                    <CardContent className="px-5 pb-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div
+                            data-card-icon
+                            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#DFF5F5] text-[#087E8B]"
+                          >
+                            <Stethoscope className="size-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-medium text-[#64748B]">
+                              {t("clinicServices")}
+                            </p>
+                            <div className="mt-1 flex items-baseline gap-2">
+                              <p className="text-2xl font-semibold text-[#16324F]">
+                                <Counter value={services.length} immediate />
+                              </p>
+                              <span className="truncate text-[11px] font-medium text-[#64748B]">
+                                {t("activeCatalog")}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <ArrowUpRight className="size-4 shrink-0 text-[#64748B]/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#087E8B]" />
+                      </div>
+                    </CardContent>
+                    <OverviewSparkline
+                      data={serviceSeries}
+                      label={t("clinicServices")}
+                    />
+                  </Card>
+                </InteractiveCard>
+              </Link>
             ) : null}
           </StaggerGroup>
 

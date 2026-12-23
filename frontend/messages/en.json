@@ -631,6 +631,7 @@
       "billingPayments": "Billing / Payments",
       "reports": "Reports",
       "settings": "Clinic Settings",
+      "userSettings": "Settings",
       "subscription": "Subscription"
     }
   },
@@ -1187,8 +1188,10 @@
       "waitingQueue": "Waiting Queue"
     },
     "settings": {
-      "title": "Clinic Settings & Admin Profile",
-      "subtitle": "Workspace details for {name}",
+      "title": "Clinic Settings & Appearance",
+      "subtitle": "Workspace details and page theme for {name}",
+      "staffTitle": "Settings & Appearance",
+      "staffSubtitle": "Page theme and workspace information for {name}",
       "profileCardTitle": "My Admin Profile",
       "fullName": "Full Name",
       "phone": "Phone Number",
@@ -1199,7 +1202,79 @@
       "clinicName": "Clinic Name",
       "clinicIdSlug": "Clinic ID & Slug",
       "savedNotice": "Administrator profile updated successfully.",
-      "saveError": "Could not update user profile."
+      "saveError": "Could not update user profile.",
+      "theme": {
+        "cardTitle": "Page Theme & Appearance",
+        "cardSubtitle": "Choose a visual theme for the entire Dentora platform. Changes apply immediately and are saved in this browser.",
+        "resetDefault": "Reset to Default",
+        "defaultTag": "Default",
+        "lightMode": "Light",
+        "darkMode": "Dark",
+        "changedNotice": "Theme changed to {theme}.",
+        "filter": {
+          "all": "All Themes",
+          "light": "Light",
+          "dark": "Dark"
+        },
+        "options": {
+          "teal": {
+            "name": "Clinical Teal",
+            "description": "Dentora's signature teal and deep navy healthcare palette."
+          },
+          "ocean": {
+            "name": "Ocean Cobalt",
+            "description": "Crisp sky-blue accents paired with cool slate typography."
+          },
+          "sage": {
+            "name": "Botanical Sage",
+            "description": "Calm emerald greens with soft mint-tinted surfaces."
+          },
+          "indigo": {
+            "name": "Royal Indigo",
+            "description": "Structured indigo highlights and high-contrast indigo ink."
+          },
+          "amber": {
+            "name": "Warm Amber",
+            "description": "Warm ivory surfaces accented with golden amber highlights."
+          },
+          "rose": {
+            "name": "Clinical Rose",
+            "description": "Crisp rose accents paired with balanced plum-slate ink."
+          },
+          "plum": {
+            "name": "Soft Violet",
+            "description": "Clean lavender-tinted cards with rich violet highlights."
+          },
+          "midnight": {
+            "name": "Midnight Clinic",
+            "description": "Low-glare dark interface tuned for extended screen comfort."
+          },
+          "obsidian": {
+            "name": "Obsidian Slate",
+            "description": "Charcoal dark workspace accented with crisp sky-blue highlights."
+          },
+          "evergreen": {
+            "name": "Deep Forest",
+            "description": "Dark botanical slate paired with calm emerald clinical accents."
+          },
+          "nordic": {
+            "name": "Nordic Indigo",
+            "description": "Deep evening indigo surfaces with high-contrast periwinkle tones."
+          },
+          "ember": {
+            "name": "Dark Ember",
+            "description": "Warm charcoal dark canvas illuminated by golden amber highlights."
+          },
+          "crimson": {
+            "name": "Noir Crimson",
+            "description": "Deep burgundy-charcoal backdrop with vivid rose-crimson accents."
+          },
+          "amethyst": {
+            "name": "Dark Amethyst",
+            "description": "Velvety obsidian-violet surfaces with soft lavender-purple highlights."
+          }
+        }
+      }
     },
     "subscription": {
       "title": "Clinic Subscription",

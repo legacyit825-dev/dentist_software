@@ -631,6 +631,7 @@
       "billingPayments": "Facturación / Cobros",
       "reports": "Reportes",
       "settings": "Configuración",
+      "userSettings": "Configuración",
       "subscription": "Suscripción"
     }
   },
@@ -1187,8 +1188,10 @@
       "waitingQueue": "En Espera"
     },
     "settings": {
-      "title": "Configuración y Perfil de Admin",
-      "subtitle": "Detalles del espacio de trabajo para {name}",
+      "title": "Configuración y Apariencia",
+      "subtitle": "Detalles del espacio y tema de la página para {name}",
+      "staffTitle": "Configuración y Apariencia",
+      "staffSubtitle": "Tema de la página e información del espacio para {name}",
       "profileCardTitle": "Mi Perfil de Administrador",
       "fullName": "Nombre Completo",
       "phone": "Teléfono",
@@ -1199,7 +1202,79 @@
       "clinicName": "Nombre de Clínica",
       "clinicIdSlug": "ID y Slug",
       "savedNotice": "Perfil de administrador actualizado correctamente.",
-      "saveError": "No se pudo actualizar el perfil."
+      "saveError": "No se pudo actualizar el perfil.",
+      "theme": {
+        "cardTitle": "Tema y Apariencia de la Página",
+        "cardSubtitle": "Elija un tema visual para toda la plataforma Dentora. Los cambios se aplican al instante y se guardan en este navegador.",
+        "resetDefault": "Restablecer Predeterminado",
+        "defaultTag": "Predeterminado",
+        "lightMode": "Claro",
+        "darkMode": "Oscuro",
+        "changedNotice": "Tema cambiado a {theme}.",
+        "filter": {
+          "all": "Todos",
+          "light": "Claros",
+          "dark": "Oscuros"
+        },
+        "options": {
+          "teal": {
+            "name": "Verde Clínico",
+            "description": "Paleta clínica distintiva de Dentora en verde azulado y azul marino."
+          },
+          "ocean": {
+            "name": "Cobalto Oceánico",
+            "description": "Acentos azul cielo nítidos con tipografía en tono pizarra."
+          },
+          "sage": {
+            "name": "Salvia Botánica",
+            "description": "Verdes esmeralda serenos con superficies suaves en menta."
+          },
+          "indigo": {
+            "name": "Índigo Real",
+            "description": "Detalles estructurados en índigo y tipografía de alto contraste."
+          },
+          "amber": {
+            "name": "Ámbar Cálido",
+            "description": "Superficies marfil cálidas con acentos dorados en ámbar."
+          },
+          "rose": {
+            "name": "Rosa Clínico",
+            "description": "Acentos rosa definidos con tipografía pizarra equilibrada."
+          },
+          "plum": {
+            "name": "Violeta Suave",
+            "description": "Tarjetas limpias con suaves toques lavanda y detalles violeta."
+          },
+          "midnight": {
+            "name": "Clínica Nocturna",
+            "description": "Interfaz oscura de bajo deslumbramiento para mayor comodidad visual."
+          },
+          "obsidian": {
+            "name": "Pizarra Obsidiana",
+            "description": "Espacio oscuro en tono carbón con acentos azul cielo nítidos."
+          },
+          "evergreen": {
+            "name": "Bosque Profundo",
+            "description": "Pizarra botánica oscura con serenos acentos clínicos esmeralda."
+          },
+          "nordic": {
+            "name": "Índigo Nórdico",
+            "description": "Superficies nocturnas en índigo profundo con tonos azul lavanda claros."
+          },
+          "ember": {
+            "name": "Brasa Oscura",
+            "description": "Lienzo carbón cálido iluminado con acentos dorados en ámbar."
+          },
+          "crimson": {
+            "name": "Carmesí Nocturno",
+            "description": "Fondo oscuro borgoña carbón con acentos carmesí definidos."
+          },
+          "amethyst": {
+            "name": "Amatista Oscura",
+            "description": "Superficies oscuras en tono amatista con detalles púrpura suaves."
+          }
+        }
+      }
     },
     "subscription": {
       "title": "Suscripción de Clínica",

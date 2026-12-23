@@ -148,7 +148,9 @@ export function DashboardShell({
       case "reports":
         return t("nav.reports")
       case "settings":
-        return t("nav.settings")
+        return activeRole === "CLINIC_ADMIN"
+          ? t("nav.settings")
+          : t("nav.userSettings")
       case "subscription":
         return t("nav.subscription")
     }

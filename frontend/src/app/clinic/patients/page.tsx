@@ -38,6 +38,7 @@ export default function ClinicPatientsPage() {
   const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
   const role = session?.activeRole
   const canWrite = hasPermission(role, "patients:write", activeClinic)
+  const canRegisterPatient = canWrite && role !== "DENTIST"
   const canClinicalRead = hasPermission(role, "clinical:read", activeClinic)
 
   const [search, setSearch] = useState("")
@@ -145,7 +146,7 @@ export default function ClinicPatientsPage() {
         title={role === "DENTIST" ? t("myPatientsTitle") : t("title")}
         subtitle={t("subtitle", { name: clinicName })}
         actions={
-          canWrite ? (
+          canRegisterPatient ? (
             <Button
               type="button"
               onClick={() => {
@@ -272,7 +273,8 @@ export default function ClinicPatientsPage() {
         </Card>
 
         {/* Register Patient Dialog */}
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        {canRegisterPatient ? (
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
@@ -358,7 +360,8 @@ export default function ClinicPatientsPage() {
               </div>
             </form>
           </DialogContent>
-        </Dialog>
+          </Dialog>
+        ) : null}
 
         {/* Edit Patient Contact Dialog */}
         <Dialog
