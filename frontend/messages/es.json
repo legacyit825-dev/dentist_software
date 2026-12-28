@@ -28,6 +28,7 @@
     "solutions": "Soluciones",
     "pricing": "Precios",
     "about": "Acerca de",
+    "userManual": "Manual de Usuario",
     "login": "Iniciar Sesión",
     "getStarted": "Comenzar",
     "openDashboard": "Panel",
@@ -421,6 +422,7 @@
     "contact": "Contacto",
     "login": "Iniciar Sesión",
     "registerClinic": "Registrar Clínica",
+    "userManual": "Manual de Usuario",
     "privacyPolicy": "Política de Privacidad",
     "termsConditions": "Términos y Condiciones",
     "contactEmail": "support@dentora-platform.example",
@@ -608,6 +610,7 @@
     "workspaceNavAria": "Navegación del Espacio",
     "allMyClinics": "Todas Mis Clínicas",
     "accountAndPassword": "Cuenta y Contraseña",
+    "userManual": "Manual de Usuario",
     "publicWebsite": "Sitio Público",
     "signOut": "Cerrar Sesión",
     "toggleMenu": "Abrir menú",
@@ -1324,6 +1327,234 @@
       "errMissingPasswords": "Complete su contraseña actual y la nueva.",
       "errMinChars": "La nueva contraseña debe tener al menos 8 caracteres.",
       "errMismatch": "Las contraseñas nuevas no coinciden."
+    }
+  },
+  "UserManual": {
+    "metaTitle": "Manual de Usuario | Dentora Gestión Dental",
+    "metaDescription": "Guía operativa paso a paso para Administradores de Clínica, Dentistas y Recepcionistas en Dentora.",
+    "eyebrow": "Manual del Sistema",
+    "heading": "Cómo Usar Dentora",
+    "subtitle": "Guía práctica sobre registro de clínica, permisos por rol, agenda de pacientes, odontograma interactivo, facturación, invitaciones de personal y configuración del sistema.",
+    "printGuide": "Imprimir Manual",
+    "openDashboard": "Abrir Panel",
+    "signInBtn": "Iniciar Sesión",
+    "searchPlaceholder": "Buscar módulos, tareas o flujos...",
+    "clearSearch": "Limpiar búsqueda",
+    "filterRoleLabel": "Filtrar manual por rol",
+    "filterAll": "Todos los Roles",
+    "tocTitle": "Contenido",
+    "quickHelpTitle": "Personalizar Apariencia",
+    "quickHelpBody": "Cambie entre español e inglés o elija entre 14 temas claros y oscuros en Configuración.",
+    "openSettingsLink": "Ir a Configuración",
+    "roleMatrixTitle": "Responsabilidades por Rol",
+    "roleMatrix": {
+      "CLINIC_ADMIN": "Acceso completo a su clínica: invitaciones de personal, catálogo de servicios, pacientes, citas, historial clínico, facturación, reportes, configuración y suscripción.",
+      "DENTIST": "Gestiona flujos clínicos asignados: consulta pacientes e historial médico, registra visitas clínicas, actualiza el Odontograma interactivo, gestiona planes de tratamiento y emite recetas.",
+      "RECEPTIONIST": "Opera la recepción: registra pacientes nuevos, actualiza datos de contacto, agenda o reprograma citas, gestiona llegadas en espera y registra pagos si está habilitado."
+    },
+    "noMatchesTitle": "No se encontraron capítulos coincidentes",
+    "noMatchesSubtitle": "Pruebe con otro término de búsqueda o restablezca el filtro a Todos los Roles.",
+    "resetFilters": "Restablecer Filtros",
+    "chapterLabel": "Capítulo {number}",
+    "tipLabel": "Consejo",
+    "openSectionPage": "Abrir Módulo",
+    "signInToAccess": "Inicie sesión para acceder",
+    "sections": {
+      "gettingStarted": {
+        "title": "Primeros Pasos e Inicio de Sesión",
+        "summary": "Cree el espacio de su clínica, inicie sesión con correo o Google y active cuentas de personal invitadas.",
+        "steps": {
+          "step1": {
+            "title": "Registrar una nueva clínica",
+            "detail": "Desde la página principal, haga clic en Comenzar o Registrar Clínica para ingresar datos de su clínica, propietario y plan de suscripción. El propietario recibe automáticamente el rol de Administrador de Clínica."
+          },
+          "step2": {
+            "title": "Iniciar sesión con correo o Google",
+            "detail": "Entre a Iniciar Sesión, escriba su correo y contraseña (use el ícono de ojo para verificarla) o elija Continuar con Google. Será redirigido al panel de su clínica."
+          },
+          "step3": {
+            "title": "Activar una invitación de personal",
+            "detail": "Los Dentistas y Recepcionistas invitados reciben un enlace por correo. Ábralo para aceptar la invitación, definir su contraseña y unirse al espacio de la clínica."
+          },
+          "step4": {
+            "title": "Recuperar contraseña olvidada",
+            "detail": "Use ¿Olvidó su contraseña? en la pantalla de acceso para solicitar un enlace de restablecimiento y definir una nueva clave."
+          }
+        },
+        "tip": "Al iniciar sesión, la barra superior muestra su menú de perfil y un botón directo al Panel en lugar de Iniciar Sesión."
+      },
+      "rolesAccess": {
+        "title": "Roles y Aislamiento de Clínica",
+        "summary": "Dentora mantiene pacientes, citas, historiales y facturas estrictamente separados por clínica y por rol.",
+        "steps": {
+          "step1": {
+            "title": "Navegación lateral según rol",
+            "detail": "El menú lateral izquierdo solo muestra módulos permitidos para su rol (Administrador de Clínica, Dentista o Recepcionista). Las rutas no autorizadas quedan bloqueadas."
+          },
+          "step2": {
+            "title": "Datos aislados por clínica",
+            "detail": "Cada clínica opera en su propio espacio independiente. Los directorios de pacientes, colas de espera y registros financieros nunca se mezclan entre clínicas."
+          },
+          "step3": {
+            "title": "Gestión personal de cuenta y contraseña",
+            "detail": "Cualquier integrante puede abrir Cuenta y Contraseña desde la parte inferior de la barra lateral para actualizar su perfil o cambiar su contraseña."
+          }
+        },
+        "tip": "Si su cuenta no muestra un módulo requerido, solicite al Administrador de Clínica que verifique su rol."
+      },
+      "dashboardOverview": {
+        "title": "Resumen del Panel y Navegación Rápida",
+        "summary": "Visualice métricas en tiempo real y acceda directamente a cada módulo haciendo clic en las tarjetas.",
+        "steps": {
+          "step1": {
+            "title": "Revisar métricas y gráficos de tendencia",
+            "detail": "Las tarjetas superiores muestran totales en vivo y gráficos de área cronológicos para Pacientes, Citas, Visitas Clínicas, Planes de Tratamiento o Recepción."
+          },
+          "step2": {
+            "title": "Hacer clic en las tarjetas para redirigir",
+            "detail": "Al hacer clic en cualquiera de las tarjetas del resumen, el sistema lo lleva directamente a Pacientes, Citas, Historial Dental, Planes de Tratamiento o Recepción."
+          },
+          "step3": {
+            "title": "Actualizar citas del día desde la tabla",
+            "detail": "Use los botones de flujo en la tabla Agenda de Clínica dentro del Resumen para registrar llegada, iniciar atención o completar citas."
+          },
+          "step4": {
+            "title": "Cambiar idioma en cualquier momento",
+            "detail": "Use el selector EN / ES en la barra superior o en el menú lateral para cambiar toda la interfaz y este manual entre inglés y español."
+          }
+        },
+        "tip": "Haga clic en el logotipo de Dentora en la barra superior pública para volver suavemente al inicio de la página."
+      },
+      "patients": {
+        "title": "Directorio de Pacientes e Historial Médico",
+        "summary": "Busque expedientes de pacientes, actualice datos de contacto y registre alergias o antecedentes médicos.",
+        "steps": {
+          "step1": {
+            "title": "Buscar en el directorio de pacientes",
+            "detail": "Abra Pacientes (o Mis Pacientes para Dentistas) e ingrese nombre, código de paciente o teléfono en el buscador."
+          },
+          "step2": {
+            "title": "Registrar pacientes nuevos (Admin y Recepción)",
+            "detail": "Administradores y Recepcionistas pueden hacer clic en Registrar Paciente para ingresar nombre, fecha de nacimiento, teléfono, correo y dirección."
+          },
+          "step3": {
+            "title": "Actualizar información de contacto",
+            "detail": "Use el botón Contacto en cualquier fila para mantener teléfonos, correos y direcciones actualizados."
+          },
+          "step4": {
+            "title": "Consultar historial médico y abrir Odontograma",
+            "detail": "Administradores y Dentistas pueden abrir Historial para añadir alergias, padecimientos, medicamentos o cirugías, o abrir el Odontograma del paciente."
+          }
+        },
+        "tip": "Los Dentistas no ven el botón Registrar Paciente para mantener enfocada su vista clínica en atención y expedientes."
+      },
+      "appointments": {
+        "title": "Citas y Cola de Recepción",
+        "summary": "Programe citas, coordine visitas sin cita previa y controle el estado de llegada hasta completar la consulta.",
+        "steps": {
+          "step1": {
+            "title": "Programar una cita",
+            "detail": "En Citas, seleccione Nueva Cita, elija paciente, dentista, servicio dental, tipo (Programada, Sin Cita o Seguimiento) y horario."
+          },
+          "step2": {
+            "title": "Registrar llegada en recepción",
+            "detail": "Use Recepción (o el botón Registrar Llegada) cuando el paciente arribe para asignarle número en la cola diaria."
+          },
+          "step3": {
+            "title": "Llamar y avanzar el estado clínico",
+            "detail": "Pase al paciente de En Espera a En Atención al ingresar al sillón dental y márquelo como Completado al finalizar."
+          },
+          "step4": {
+            "title": "Reprogramar o cancelar",
+            "detail": "Actualice el estado de la cita ante cancelaciones o cambios para mantener precisa la agenda de cada dentista."
+          }
+        },
+        "tip": "Vincule siempre el servicio correspondiente al crear la cita para mantener coherencia con tiempos y facturación."
+      },
+      "clinicalOdontogram": {
+        "title": "Historial Clínico, Odontograma y Recetas",
+        "summary": "Documente consultas, registre hallazgos en los 32 dientes, asigne tratamientos por superficie y emita recetas.",
+        "steps": {
+          "step1": {
+            "title": "Seleccionar paciente en Planes de Tratamiento",
+            "detail": "Entre a Planes de Tratamiento (o abra el Odontograma desde Pacientes) para cargar el esquema dental universal (arcada superior 1–16 e inferior 17–32)."
+          },
+          "step2": {
+            "title": "Inspeccionar piezas y condiciones dentales",
+            "detail": "Haga clic en cualquier diente para revisar su historial y asignar condiciones (Sano, Caries, Corona, Endodoncia, Obturación, Implante, etc.). Active selección múltiple para planes por grupo."
+          },
+          "step3": {
+            "title": "Elegir superficies, costo y estado del tratamiento",
+            "detail": "Seleccione el servicio, marque las superficies (Mesial, Distal, Oclusal, Bucal, Lingual), ingrese costo y notas, y actualice su estado (Planificado, En Progreso, Completado o Cancelado)."
+          },
+          "step4": {
+            "title": "Registrar consultas y recetas",
+            "detail": "En Historial Dental documente motivo de consulta y diagnóstico; en Recetas genere prescripciones detallando dosis, frecuencia, duración e indicaciones."
+          }
+        },
+        "tip": "El Resumen de Tratamiento debajo del odontograma recalcula automáticamente costos estimados y conteos pendientes o completados."
+      },
+      "billing": {
+        "title": "Facturación, Facturas y Pagos",
+        "summary": "Genere facturas detalladas por paciente, registre abonos o pagos totales y controle saldos pendientes.",
+        "steps": {
+          "step1": {
+            "title": "Emitir una factura",
+            "detail": "En Facturación, haga clic en Nueva Factura, elija paciente, agregue conceptos de servicio con cantidades y precios unitarios y revise el total."
+          },
+          "step2": {
+            "title": "Registrar pagos parciales o completos",
+            "detail": "Abra el detalle de la factura o seleccione Registrar Pago indicando método y fecha. El saldo pendiente y estado se recalculan automáticamente."
+          },
+          "step3": {
+            "title": "Filtrar por estado de factura",
+            "detail": "Filtre facturas por Borrador, Emitida, Parcial, Pagada o Cancelada para hacer seguimiento financiero rápido."
+          }
+        },
+        "tip": "El Administrador de Clínica controla si los Recepcionistas tienen permiso para consultar facturación y registrar cobros."
+      },
+      "staffAndAdmin": {
+        "title": "Personal, Servicios, Reportes y Suscripción",
+        "summary": "Invite Dentistas y Recepcionistas por correo, administre el catálogo de servicios y consulte reportes de clínica.",
+        "steps": {
+          "step1": {
+            "title": "Enviar invitaciones por Gmail",
+            "detail": "En Dentistas y Personal, haga clic en Invitar Personal, escriba el correo, seleccione Dentista o Recepcionista y envíe la invitación. Puede reenviar o revocar invitaciones pendientes."
+          },
+          "step2": {
+            "title": "Activar o desactivar cuentas",
+            "detail": "Gestione el estado de cada integrante desde el directorio de personal para controlar el acceso activo a la clínica."
+          },
+          "step3": {
+            "title": "Configurar servicios y tarifas",
+            "detail": "En Tratamientos (Servicios de Clínica), registre procedimientos con precio base y duración estimada."
+          },
+          "step4": {
+            "title": "Consultar Reportes y Suscripción",
+            "detail": "Use Reportes para analizar ingresos y actividad de la clínica, y Suscripción para revisar los límites y vigencia del plan actual."
+          }
+        },
+        "tip": "Las invitaciones de personal asignan exclusivamente los roles Dentista o Recepcionista."
+      },
+      "settingsThemes": {
+        "title": "Configuración y Temas Visuales",
+        "summary": "Personalice la plataforma entre 14 temas claros y oscuros y administre los datos del perfil administrador.",
+        "steps": {
+          "step1": {
+            "title": "Abrir Configuración desde la barra lateral",
+            "detail": "Todos los roles (Administrador de Clínica, Dentista y Recepcionista) pueden abrir Configuración desde el menú lateral izquierdo."
+          },
+          "step2": {
+            "title": "Elegir tema claro u oscuro",
+            "detail": "Use los filtros Todos, Claros u Oscuros para explorar los 14 temas disponibles (incluyendo tonos verde clínico, azul, ámbar, rosa, violeta y 7 modos oscuros) y aplíquelos con un clic."
+          },
+          "step3": {
+            "title": "Restablecer o actualizar perfil",
+            "detail": "Use Restablecer Predeterminado para volver al tema Verde Clínico. El Administrador de Clínica también puede actualizar su perfil y consultar el ID y slug de su clínica."
+          }
+        },
+        "tip": "El tema elegido se guarda en su navegador y se aplica automáticamente en todo el panel y en las páginas públicas."
+      }
     }
   }
 }

@@ -201,6 +201,7 @@ export function SaasNavbar() {
     href: string
   ) {
     if (!href.startsWith("#")) return
+    if (pathname !== "/") return
     const target = document.querySelector(href)
     if (!target) return
     event.preventDefault()
@@ -264,20 +265,52 @@ export function SaasNavbar() {
           className="hidden items-center gap-1 lg:flex"
           aria-label={tNav("ariaPrimary")}
         >
-          {MARKETING_NAV_LINKS.map((item) => (
-            <a
-              key={item.id}
-              href={item.href}
-              onClick={(e) => handleAnchorClick(e, item.href)}
-              className="group relative rounded-md px-3.5 py-2 text-sm font-medium whitespace-nowrap text-[#16324F] transition-colors hover:text-[#087E8B]"
-            >
-              <span>{tNav(item.key)}</span>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-3.5 bottom-1.5 h-[2px] origin-left scale-x-0 rounded-full bg-[#087E8B] transition-transform duration-300 ease-out group-hover:scale-x-100 motion-reduce:transition-none"
-              />
-            </a>
-          ))}
+          {MARKETING_NAV_LINKS.map((item) => {
+            const isHash = item.href.startsWith("#")
+            const resolvedHref = isHash
+              ? pathname === "/"
+                ? item.href
+                : `/${item.href}`
+              : item.href
+            const isActive = !isHash && pathname === item.href
+
+            if (!isHash || pathname !== "/") {
+              return (
+                <Link
+                  key={item.id}
+                  href={resolvedHref}
+                  className={cn(
+                    "group relative rounded-md px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors hover:text-[#087E8B]",
+                    isActive ? "text-[#087E8B]" : "text-[#16324F]"
+                  )}
+                >
+                  <span>{tNav(item.key)}</span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "pointer-events-none absolute inset-x-3.5 bottom-1.5 h-[2px] origin-left rounded-full bg-[#087E8B] transition-transform duration-300 ease-out motion-reduce:transition-none",
+                      isActive ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+                    )}
+                  />
+                </Link>
+              )
+            }
+
+            return (
+              <a
+                key={item.id}
+                href={resolvedHref}
+                onClick={(e) => handleAnchorClick(e, item.href)}
+                className="group relative rounded-md px-3.5 py-2 text-sm font-medium whitespace-nowrap text-[#16324F] transition-colors hover:text-[#087E8B]"
+              >
+                <span>{tNav(item.key)}</span>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-3.5 bottom-1.5 h-[2px] origin-left scale-x-0 rounded-full bg-[#087E8B] transition-transform duration-300 ease-out group-hover:scale-x-100 motion-reduce:transition-none"
+                />
+              </a>
+            )
+          })}
         </nav>
 
         {/* Desktop Actions */}
@@ -427,20 +460,47 @@ export function SaasNavbar() {
           className="border-t border-[#E2E8F0] bg-white px-4 py-4 lg:hidden"
         >
           <nav className="flex flex-col gap-1" aria-label={tNav("ariaMobile")}>
-            {MARKETING_NAV_LINKS.map((item) => (
-              <a
-                key={item.id}
-                href={item.href}
-                data-mobile-nav-item
-                onClick={(e) => {
-                  handleAnchorClick(e, item.href)
-                  setMobileMenuOpen(false)
-                }}
-                className="rounded-lg px-3.5 py-2.5 text-sm font-medium text-[#16324F] transition-colors hover:bg-[#F8FAFC] hover:text-[#087E8B]"
-              >
-                {tNav(item.key)}
-              </a>
-            ))}
+            {MARKETING_NAV_LINKS.map((item) => {
+              const isHash = item.href.startsWith("#")
+              const resolvedHref = isHash
+                ? pathname === "/"
+                  ? item.href
+                  : `/${item.href}`
+                : item.href
+              const isActive = !isHash && pathname === item.href
+
+              if (!isHash || pathname !== "/") {
+                return (
+                  <Link
+                    key={item.id}
+                    href={resolvedHref}
+                    data-mobile-nav-item
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(
+                      "rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors hover:bg-[#F8FAFC] hover:text-[#087E8B]",
+                      isActive ? "bg-[#DFF5F5]/60 text-[#087E8B]" : "text-[#16324F]"
+                    )}
+                  >
+                    {tNav(item.key)}
+                  </Link>
+                )
+              }
+
+              return (
+                <a
+                  key={item.id}
+                  href={resolvedHref}
+                  data-mobile-nav-item
+                  onClick={(e) => {
+                    handleAnchorClick(e, item.href)
+                    setMobileMenuOpen(false)
+                  }}
+                  className="rounded-lg px-3.5 py-2.5 text-sm font-medium text-[#16324F] transition-colors hover:bg-[#F8FAFC] hover:text-[#087E8B]"
+                >
+                  {tNav(item.key)}
+                </a>
+              )
+            })}
           </nav>
 
           {!isHydrated ? (

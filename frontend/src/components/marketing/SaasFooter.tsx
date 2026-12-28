@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { Mail } from "lucide-react"
 import { useTranslations } from "next-intl"
 
@@ -26,7 +27,10 @@ export function SaasFooter() {
   const tBrand = useTranslations("SaasBrand")
   const tLegal = useTranslations("SaasLegal")
   const { session, isHydrated } = useAuth()
+  const pathname = usePathname()
   const [legalDoc, setLegalDoc] = useState<LegalDoc>(null)
+
+  const anchorPrefix = pathname === "/" ? "" : "/"
 
   const currentYear = new Date().getFullYear()
   const isPrivacy = legalDoc === "privacy"
@@ -58,7 +62,7 @@ export function SaasFooter() {
             <ul className="space-y-2.5 text-sm">
               <li>
                 <a
-                  href="#product"
+                  href={`${anchorPrefix}#product`}
                   className="text-white/75 transition-colors hover:text-[#DFF5F5]"
                 >
                   {t("productOverview")}
@@ -66,7 +70,7 @@ export function SaasFooter() {
               </li>
               <li>
                 <a
-                  href="#features"
+                  href={`${anchorPrefix}#features`}
                   className="text-white/75 transition-colors hover:text-[#DFF5F5]"
                 >
                   {t("features")}
@@ -74,7 +78,7 @@ export function SaasFooter() {
               </li>
               <li>
                 <a
-                  href="#solutions"
+                  href={`${anchorPrefix}#solutions`}
                   className="text-white/75 transition-colors hover:text-[#DFF5F5]"
                 >
                   {t("solutions")}
@@ -82,7 +86,7 @@ export function SaasFooter() {
               </li>
               <li>
                 <a
-                  href="#pricing"
+                  href={`${anchorPrefix}#pricing`}
                   className="text-white/75 transition-colors hover:text-[#DFF5F5]"
                 >
                   {t("pricing")}
@@ -90,7 +94,7 @@ export function SaasFooter() {
               </li>
               <li>
                 <a
-                  href="#about"
+                  href={`${anchorPrefix}#about`}
                   className="text-white/75 transition-colors hover:text-[#DFF5F5]"
                 >
                   {t("about")}
@@ -133,8 +137,16 @@ export function SaasFooter() {
                 </li>
               ) : null}
               <li>
+                <Link
+                  href="/user-manual"
+                  className="text-white/75 transition-colors hover:text-[#DFF5F5]"
+                >
+                  {t("userManual")}
+                </Link>
+              </li>
+              <li>
                 <a
-                  href="#faq"
+                  href={`${anchorPrefix}#faq`}
                   className="text-white/75 transition-colors hover:text-[#DFF5F5]"
                 >
                   FAQ

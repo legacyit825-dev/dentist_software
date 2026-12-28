@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
   BarChart3,
+  BookOpen,
   Building2,
   Calendar,
   ClipboardList,
@@ -259,6 +260,14 @@ export function DashboardShell({
           >
             <Settings className="size-3.5 text-[#087E8B]" />
             <span>{t("accountAndPassword")}</span>
+          </Link>
+          <Link
+            href="/user-manual"
+            onClick={() => setMobileNavOpen(false)}
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-medium text-[#16324F] hover:bg-[#F8FAFC]"
+          >
+            <BookOpen className="size-3.5 text-[#087E8B]" />
+            <span>{t("userManual")}</span>
           </Link>
           <Link
             href="/"

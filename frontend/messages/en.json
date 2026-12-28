@@ -28,6 +28,7 @@
     "solutions": "Solutions",
     "pricing": "Pricing",
     "about": "About",
+    "userManual": "User Manual",
     "login": "Login",
     "getStarted": "Get Started",
     "openDashboard": "Dashboard",
@@ -421,6 +422,7 @@
     "contact": "Contact",
     "login": "Login",
     "registerClinic": "Register Clinic",
+    "userManual": "User Manual",
     "privacyPolicy": "Privacy Policy",
     "termsConditions": "Terms and Conditions",
     "contactEmail": "support@dentora-platform.example",
@@ -608,6 +610,7 @@
     "workspaceNavAria": "Workspace Navigation",
     "allMyClinics": "All My Clinics",
     "accountAndPassword": "Account & Password",
+    "userManual": "User Manual",
     "publicWebsite": "Public Website",
     "signOut": "Sign Out",
     "toggleMenu": "Toggle workspace menu",
@@ -1324,6 +1327,234 @@
       "errMissingPasswords": "Please fill in your current and new passwords.",
       "errMinChars": "New password must be at least 8 characters long.",
       "errMismatch": "New passwords do not match."
+    }
+  },
+  "UserManual": {
+    "metaTitle": "User Manual | Dentora Dental Management",
+    "metaDescription": "Step-by-step operational guide for Clinic Admins, Dentists, and Receptionists using Dentora.",
+    "eyebrow": "System User Manual",
+    "heading": "How to Use Dentora",
+    "subtitle": "A practical guide covering clinic onboarding, role permissions, patient scheduling, interactive dental charts, billing, staff invitations, and workspace settings.",
+    "printGuide": "Print Manual",
+    "openDashboard": "Open Dashboard",
+    "signInBtn": "Sign In",
+    "searchPlaceholder": "Search modules, tasks, or workflows...",
+    "clearSearch": "Clear search",
+    "filterRoleLabel": "Filter manual by role",
+    "filterAll": "All Roles",
+    "tocTitle": "Contents",
+    "quickHelpTitle": "Customizing Appearance",
+    "quickHelpBody": "Switch between English/Spanish or select from 14 light and dark themes anytime in Settings.",
+    "openSettingsLink": "Open Dashboard Settings",
+    "roleMatrixTitle": "Clinic Role Responsibilities",
+    "roleMatrix": {
+      "CLINIC_ADMIN": "Full access to their clinic workspace: staff invitations, services catalog, patients, appointments, clinical records, billing, reports, settings, and subscription.",
+      "DENTIST": "Manages assigned clinical workflows: views patients and medical histories, records clinical visits, updates the interactive Odontogram, manages treatment plans, and issues prescriptions.",
+      "RECEPTIONIST": "Handles front-desk operations: registers new patients, updates patient contact info, books/reschedules appointments, manages check-in queues, and records payments when enabled."
+    },
+    "noMatchesTitle": "No matching manual chapters found",
+    "noMatchesSubtitle": "Try another search term or switch the role filter back to All Roles.",
+    "resetFilters": "Reset Filters",
+    "chapterLabel": "Chapter {number}",
+    "tipLabel": "Tip",
+    "openSectionPage": "Open Module",
+    "signInToAccess": "Sign in to access",
+    "sections": {
+      "gettingStarted": {
+        "title": "Getting Started & Sign In",
+        "summary": "Create your clinic workspace, sign in securely with email or Google, and activate invited staff accounts.",
+        "steps": {
+          "step1": {
+            "title": "Register a new clinic workspace",
+            "detail": "From the homepage, click Get Started or Register Clinic to set up your clinic details, owner profile, and subscription plan. The clinic owner is automatically assigned the Clinic Admin role."
+          },
+          "step2": {
+            "title": "Sign in with credentials or Google",
+            "detail": "Go to Login, enter your email and password (use the eye icon to verify your password), or click Continue with Google. You are redirected automatically to your clinic dashboard."
+          },
+          "step3": {
+            "title": "Activate a staff invitation",
+            "detail": "Dentists and Receptionists invited by a Clinic Admin receive an invitation link by email. Open the link to accept the invitation, set your password, and join the clinic workspace."
+          },
+          "step4": {
+            "title": "Recover a forgotten password",
+            "detail": "Use Forgot Password on the login screen to request a reset link and set a new password before signing back in."
+          }
+        },
+        "tip": "Once signed in, the top navigation bar displays your profile menu and a direct Dashboard button instead of Login."
+      },
+      "rolesAccess": {
+        "title": "Roles & Clinic Workspace Isolation",
+        "summary": "Dentora scopes all patients, schedules, charts, and invoices strictly to your active clinic and user role.",
+        "steps": {
+          "step1": {
+            "title": "Role-filtered sidebar navigation",
+            "detail": "The left sidebar only displays modules permitted for your assigned role (Clinic Admin, Dentist, or Receptionist). Unauthorized routes are blocked automatically."
+          },
+          "step2": {
+            "title": "Clinic-scoped data",
+            "detail": "Every clinic operates in its own isolated workspace. Patient directories, appointment queues, and financial records never mix across different dental clinics."
+          },
+          "step3": {
+            "title": "Personal account & password management",
+            "detail": "Any staff member can open Account & Password from the sidebar footer to update contact information or change their account password."
+          }
+        },
+        "tip": "If your account lacks permission for a module, contact your Clinic Admin to verify your assigned clinic role."
+      },
+      "dashboardOverview": {
+        "title": "Dashboard Overview & Quick Navigation",
+        "summary": "Review live clinic activity at a glance and jump straight into daily tasks from the summary boxes.",
+        "steps": {
+          "step1": {
+            "title": "Read summary metrics & trend graphs",
+            "detail": "The top cards show live counts and chronological sparkline graphs for Patients, Appointments, Clinical Visits, Treatment Plans, or Front-Desk Check-ins."
+          },
+          "step2": {
+            "title": "Click any summary box to open that section",
+            "detail": "Clicking the Patients, Appointments, Clinical Visits, Treatment Plans, Check-ins, or Clinic Services cards takes you directly to that workspace screen."
+          },
+          "step3": {
+            "title": "Advance today's schedule inline",
+            "detail": "Use the action buttons inside the Clinic Schedule table on Overview to Check In, Start Chair, or Complete appointments right from the main screen."
+          },
+          "step4": {
+            "title": "Switch languages anytime",
+            "detail": "Use the EN / ES language selector in the navbar or sidebar footer to switch all labels and manual sections between English and Spanish."
+          }
+        },
+        "tip": "Click the Dentora logo in the public navbar anytime to return smoothly to the top of the homepage."
+      },
+      "patients": {
+        "title": "Patients Directory & Medical History",
+        "summary": "Search patient profiles, manage contact details, and record allergies or medical history.",
+        "steps": {
+          "step1": {
+            "title": "Search the patient directory",
+            "detail": "Open Patients (or My Patients for Dentists) and type a patient's name, patient code, or phone number in the search bar to filter records."
+          },
+          "step2": {
+            "title": "Register new patients (Admin & Receptionist)",
+            "detail": "Clinic Admins and Receptionists can click Register Patient in the top-right corner to add a patient's name, date of birth, phone, email, and address."
+          },
+          "step3": {
+            "title": "Update patient contact details",
+            "detail": "Use the Contact button on a patient row to keep phone numbers, email addresses, and home addresses up to date."
+          },
+          "step4": {
+            "title": "Record medical history & jump to Odontogram",
+            "detail": "Clinic Admins and Dentists can click History to review or add allergies, conditions, medications, or surgeries, or click Dental Chart to open that patient's Odontogram."
+          }
+        },
+        "tip": "Dentists focus on clinical care and do not see the Register Patient option; Receptionists and Clinic Admins handle new patient intake."
+      },
+      "appointments": {
+        "title": "Appointments & Front-Desk Check-In Queue",
+        "summary": "Book visits, coordinate walk-ins and follow-ups, and track patients through arrival and chair completion.",
+        "steps": {
+          "step1": {
+            "title": "Schedule an appointment",
+            "detail": "In Appointments, click Book Appointment, select the patient, dentist, dental service, appointment type (Scheduled, Walk-in, or Follow-up), and start/end time."
+          },
+          "step2": {
+            "title": "Check patients in at reception",
+            "detail": "Use Check-ins (or the Check In button on Appointments) when a patient arrives so they enter the daily clinic waiting queue with a queue number."
+          },
+          "step3": {
+            "title": "Call & progress chair status",
+            "detail": "Move queued patients from Checked In to In Progress when seated in the dental chair, and mark them Completed once the visit wraps up."
+          },
+          "step4": {
+            "title": "Cancel or reschedule cleanly",
+            "detail": "Update appointment status when a patient reschedules or cancels so dentist schedules stay accurate throughout the day."
+          }
+        },
+        "tip": "Always link the right clinic service when booking so estimated duration and billing line items remain consistent."
+      },
+      "clinicalOdontogram": {
+        "title": "Clinical Visits, Odontogram & Prescriptions",
+        "summary": "Document visits, chart conditions across all 32 teeth, assign surface-level treatments, and issue prescriptions.",
+        "steps": {
+          "step1": {
+            "title": "Select a patient in Treatment Plans",
+            "detail": "Open Treatment Plans (or click Dental Chart from a patient row) and choose a patient to load their interactive Universal Numbering System chart (upper teeth 1–16, lower teeth 17–32)."
+          },
+          "step2": {
+            "title": "Inspect & mark tooth conditions",
+            "detail": "Click any tooth to inspect its details, condition legend indicator (Healthy, Caries, Crown, Root Canal, Filling, Implant, etc.), and recorded history. Enable multi-select when planning multiple teeth together."
+          },
+          "step3": {
+            "title": "Assign surfaces, costs & treatment statuses",
+            "detail": "Pick the treatment service, select affected tooth surfaces (Mesial, Distal, Occlusal, Buccal, Lingual), enter cost and notes, and update status between Planned, In Progress, Completed, or Cancelled."
+          },
+          "step4": {
+            "title": "Log Clinical Visits & Prescriptions",
+            "detail": "Use Dental Records to document chief complaints and diagnoses, and Prescriptions to create multi-medication prescriptions with dosage, frequency, duration, and instructions."
+          }
+        },
+        "tip": "The Treatment Summary beneath the dental chart updates estimated total costs and planned vs. completed counts dynamically as you add or edit treatments."
+      },
+      "billing": {
+        "title": "Billing, Invoices & Payments",
+        "summary": "Create itemized patient invoices, record payments, and monitor paid vs. outstanding balances.",
+        "steps": {
+          "step1": {
+            "title": "Create a patient invoice",
+            "detail": "Open Billing, click New Invoice, select the patient, add one or more clinic service line items with quantities and unit prices, and review the calculated total."
+          },
+          "step2": {
+            "title": "Record full or partial payments",
+            "detail": "Open an invoice's details or click Record Payment to log payments by method and date. Outstanding balances and payment statuses update automatically."
+          },
+          "step3": {
+            "title": "Inspect & filter clinic invoices",
+            "detail": "Filter invoices by status (Draft, Issued, Partial, Paid, Cancelled) to review pending clinic balances quickly."
+          }
+        },
+        "tip": "Clinic Admins control whether Receptionists have permission to view billing and record payments inside the clinic workspace."
+      },
+      "staffAndAdmin": {
+        "title": "Staff Invitations, Services, Reports & Subscription",
+        "summary": "Invite Dentists and Receptionists by email, maintain your clinic service catalog, and track clinic performance.",
+        "steps": {
+          "step1": {
+            "title": "Invite Dentists & Receptionists via Gmail",
+            "detail": "Open Dentists & Staff, click Invite Staff, enter their email and choose Dentist or Receptionist. Send the email invitation and track pending invites (resend or revoke if needed)."
+          },
+          "step2": {
+            "title": "Manage active staff accounts",
+            "detail": "Activate or deactivate staff memberships anytime from the staff directory to keep clinic access current."
+          },
+          "step3": {
+            "title": "Maintain Clinic Services & pricing",
+            "detail": "In Treatments (Clinic Services), add dental procedures with default prices and durations so they appear cleanly across scheduling, treatment planning, and billing."
+          },
+          "step4": {
+            "title": "Review Reports & Subscription status",
+            "detail": "Use Reports to review revenue and clinic activity summaries, and Subscription to check active plan quotas and term dates."
+          }
+        },
+        "tip": "Staff invitations strictly assign Dentist or Receptionist roles to preserve single-owner Clinic Admin governance."
+      },
+      "settingsThemes": {
+        "title": "Settings & Page Themes",
+        "summary": "Personalize the interface with 14 light and dark color themes and update clinic admin profile information.",
+        "steps": {
+          "step1": {
+            "title": "Open Settings from the dashboard sidebar",
+            "detail": "Every clinic role (Clinic Admin, Dentist, and Receptionist) can open Settings (or Clinic Settings) directly from the left navigation menu."
+          },
+          "step2": {
+            "title": "Choose a Light or Dark page theme",
+            "detail": "Browse all 14 themes using the All, Light, or Dark filters—including Clinical Teal, Ocean Cobalt, Botanical Sage, Royal Indigo, Warm Amber, Clinical Rose, Soft Violet, and 7 dark modes—and click any card to apply it immediately."
+          },
+          "step3": {
+            "title": "Reset or update admin profile",
+            "detail": "Use Reset to Default to return to Clinical Teal anytime. Clinic Admins can also update their profile details and inspect their active clinic ID & slug on the same page."
+          }
+        },
+        "tip": "Your chosen theme is saved in your browser and automatically applies across both the dashboard and public Dentora pages."
+      }
     }
   }
 }

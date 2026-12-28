@@ -38,6 +38,7 @@ export const MARKETING_NAV_LINKS = [
   { id: "solutions", href: "#solutions", key: "solutions" },
   { id: "pricing", href: "#pricing", key: "pricing" },
   { id: "about", href: "#about", key: "about" },
+  { id: "user-manual", href: "/user-manual", key: "userManual" },
 ] as const
 
 export const PRODUCT_MODULE_IDS: ProductModuleId[] = [
