@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
+import { EntityAvatar } from "@/components/shared/PhotoAvatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -20,6 +21,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { hasPermission } from "@/config/roles"
+import { useClinicPhotos } from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
 import {
   clinicApiService,
@@ -34,6 +36,7 @@ export default function ClinicAppointmentsPage() {
   const clinicId = activeClinic?.id ?? ""
   const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
   const canWrite = hasPermission(session?.activeRole, "appointments:write", activeClinic)
+  const { getPatientPhoto } = useClinicPhotos(clinicId)
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [patientId, setPatientId] = useState("")
@@ -173,9 +176,21 @@ export default function ClinicAppointmentsPage() {
                             {t("endsAt")} {new Date(appt.ends_at).toLocaleTimeString()}
                           </p>
                         </td>
-                        <td className="py-3.5 pr-4 font-semibold text-[#16324F]">
-                          {patientMap.get(appt.patient) ??
-                            `${tCommon("patient")} #${appt.patient}`}
+                        <td className="py-3.5 pr-4">
+                          <div className="flex items-center gap-2.5">
+                            <EntityAvatar
+                              src={getPatientPhoto(appt.patient)}
+                              name={
+                                patientMap.get(appt.patient) ??
+                                `${tCommon("patient")} #${appt.patient}`
+                              }
+                              size="sm"
+                            />
+                            <span className="font-semibold text-[#16324F]">
+                              {patientMap.get(appt.patient) ??
+                                `${tCommon("patient")} #${appt.patient}`}
+                            </span>
+                          </div>
                         </td>
                         <td className="py-3.5 pr-4 text-xs text-[#64748B]">
                           {(appt.service && serviceMap.get(appt.service)) ||

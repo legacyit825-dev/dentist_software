@@ -4,7 +4,14 @@ import { useState, type FormEvent } from "react"
 import { Plus, Trash2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 
-import { formatMoney } from "@/components/billing/billingHelpers"
+import {
+  encodeInvoiceCurrencyNote,
+  formatMoney,
+  getCurrencyOption,
+  parseInvoiceCurrencyNote,
+  PAYMENT_CURRENCIES,
+  type PaymentCurrencyCode,
+} from "@/components/billing/billingHelpers"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -57,7 +64,10 @@ interface InvoiceFormDialogProps {
   ) => Promise<void>
 }
 
-function buildInitialItems(invoice: DjangoInvoiceDto | null): DraftLineItem[] {
+function buildInitialItems(
+  invoice: DjangoInvoiceDto | null,
+  ratePerUsd = 1
+): DraftLineItem[] {
   if (!invoice || invoice.items.length === 0) {
     return [
       {
@@ -76,7 +86,7 @@ function buildInitialItems(invoice: DjangoInvoiceDto | null): DraftLineItem[] {
     treatmentId: item.treatment ? String(item.treatment) : "",
     description: item.description ?? "",
     quantity: String(item.quantity ?? 1),
-    unitPrice: String(item.unit_price ?? "0.00"),
+    unitPrice: (Number(item.unit_price ?? 0) * ratePerUsd).toFixed(2),
   }))
 }
 
@@ -102,7 +112,12 @@ function InvoiceFormInner({
 
   const isEditing = Boolean(editingInvoice)
   const todayIso = new Date().toISOString().slice(0, 10)
+  const parsedCurrency = parseInvoiceCurrencyNote(editingInvoice?.notes)
+  const initialCurrency: PaymentCurrencyCode = parsedCurrency?.currency ?? "USD"
+  const initialRate = parsedCurrency?.ratePerUsd ?? 1
 
+  const [currency, setCurrency] = useState<PaymentCurrencyCode>(initialCurrency)
+  const [exchangeRate, setExchangeRate] = useState(String(initialRate))
   const [patientId, setPatientId] = useState(
     editingInvoice
       ? String(editingInvoice.patient)
@@ -117,15 +132,24 @@ function InvoiceFormInner({
     editingInvoice?.issued_on ?? todayIso
   )
   const [dueOn, setDueOn] = useState(editingInvoice?.due_on ?? "")
-  const [discount, setDiscount] = useState(editingInvoice?.discount ?? "0.00")
-  const [tax, setTax] = useState(editingInvoice?.tax ?? "0.00")
-  const [notes, setNotes] = useState(editingInvoice?.notes ?? "")
+  const [discount, setDiscount] = useState(() =>
+    (Number(editingInvoice?.discount ?? 0) * initialRate).toFixed(2)
+  )
+  const [tax, setTax] = useState(() =>
+    (Number(editingInvoice?.tax ?? 0) * initialRate).toFixed(2)
+  )
+  const [notes, setNotes] = useState(
+    parsedCurrency ? parsedCurrency.cleanNotes : (editingInvoice?.notes ?? "")
+  )
   const [issueImmediately, setIssueImmediately] = useState(true)
   const [items, setItems] = useState<DraftLineItem[]>(() =>
-    buildInitialItems(editingInvoice)
+    buildInitialItems(editingInvoice, initialRate)
   )
   const [nextItemSeq, setNextItemSeq] = useState(items.length + 1)
   const [validationError, setValidationError] = useState("")
+
+  const numericRate = currency === "USD" ? 1 : Number(exchangeRate)
+  const activeRate = !Number.isNaN(numericRate) && numericRate > 0 ? numericRate : 1
 
   const serviceMap = new Map(services.map((s) => [s.id, s]))
   const treatmentMap = new Map(treatments.map((tr) => [tr.id, tr]))
@@ -176,17 +200,48 @@ function InvoiceFormInner({
     if (validationError) setValidationError("")
   }
 
+  function handleCurrencyChange(nextCode: PaymentCurrencyCode) {
+    const prevRateNum = Number(exchangeRate)
+    const safePrevRate =
+      currency === "USD" || Number.isNaN(prevRateNum) || prevRateNum <= 0
+        ? 1
+        : prevRateNum
+    const nextOption = getCurrencyOption(nextCode)
+    const factor = nextOption.defaultRatePerUsd / safePrevRate
+
+    setCurrency(nextCode)
+    setExchangeRate(String(nextOption.defaultRatePerUsd))
+    setItems((prev) =>
+      prev.map((row) => {
+        const unit = Number(row.unitPrice)
+        return Number.isNaN(unit)
+          ? row
+          : { ...row, unitPrice: (unit * factor).toFixed(2) }
+      })
+    )
+    const discountVal = Number(discount)
+    if (!Number.isNaN(discountVal)) {
+      setDiscount((discountVal * factor).toFixed(2))
+    }
+    const taxVal = Number(tax)
+    if (!Number.isNaN(taxVal)) {
+      setTax((taxVal * factor).toFixed(2))
+    }
+    if (validationError) setValidationError("")
+  }
+
   function handleServicePick(key: string, nextServiceId: string) {
     const svc = nextServiceId ? serviceMap.get(Number(nextServiceId)) : undefined
     if (!svc) {
       updateLineItem(key, { serviceId: "" })
       return
     }
+    const converted = (Number(svc.price || 0) * activeRate).toFixed(2)
     updateLineItem(key, {
       serviceId: nextServiceId,
       treatmentId: "",
       description: svc.name,
-      unitPrice: svc.price,
+      unitPrice: converted,
     })
   }
 
@@ -199,11 +254,12 @@ function InvoiceFormInner({
       return
     }
     const linkedSvc = serviceMap.get(tx.service)
+    const basePrice = Number(tx.cost || linkedSvc?.price || 0)
     updateLineItem(key, {
       treatmentId: nextTreatmentId,
       serviceId: String(tx.service),
       description: linkedSvc?.name ?? `${tCommon("service")} #${tx.service}`,
-      unitPrice: tx.cost || linkedSvc?.price || "0.00",
+      unitPrice: (basePrice * activeRate).toFixed(2),
     })
   }
 
@@ -215,6 +271,7 @@ function InvoiceFormInner({
   const discountNum = Math.max(0, Number(discount) || 0)
   const taxNum = Math.max(0, Number(tax) || 0)
   const totalNum = Math.max(0, subtotalNum - discountNum + taxNum)
+  const usdTotalNum = totalNum / activeRate
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -222,6 +279,11 @@ function InvoiceFormInner({
 
     if (!patientId) {
       setValidationError(tForm("errPatientRequired"))
+      return
+    }
+
+    if (currency !== "USD" && (Number.isNaN(numericRate) || numericRate <= 0)) {
+      setValidationError(t("errValidRate"))
       return
     }
 
@@ -265,15 +327,15 @@ function InvoiceFormInner({
       visit: visitId ? Number(visitId) : null,
       issued_on: issuedOn || todayIso,
       due_on: dueOn || null,
-      discount: discountNum.toFixed(2),
-      tax: taxNum.toFixed(2),
-      notes: notes.trim(),
+      discount: (discountNum / activeRate).toFixed(2),
+      tax: (taxNum / activeRate).toFixed(2),
+      notes: encodeInvoiceCurrencyNote(notes, currency, activeRate),
       items: preparedItems.map(({ row, qty, unit }) => ({
         service: row.serviceId ? Number(row.serviceId) : null,
         treatment: row.treatmentId ? Number(row.treatmentId) : null,
         description: row.description.trim(),
         quantity: Math.round(qty),
-        unit_price: unit.toFixed(2),
+        unit_price: (unit / activeRate).toFixed(2),
       })),
     }
 
@@ -359,6 +421,53 @@ function InvoiceFormInner({
         </div>
       </div>
 
+      {/* Invoice Currency & Exchange Rate */}
+      <div
+        className={
+          currency === "USD"
+            ? "grid grid-cols-1 gap-3"
+            : "grid grid-cols-1 gap-3 sm:grid-cols-2"
+        }
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="inv-currency" className="text-[#16324F]">
+            {t("currencyLabel")}
+          </Label>
+          <select
+            id="inv-currency"
+            value={currency}
+            onChange={(e) =>
+              handleCurrencyChange(e.target.value as PaymentCurrencyCode)
+            }
+            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F] outline-none focus-visible:border-[#087E8B]"
+          >
+            {PAYMENT_CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {t(`currencies.${c.code}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {currency !== "USD" ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="inv-rate" className="text-[#16324F]">
+              {t("exchangeRateLabel", { currency })}
+            </Label>
+            <Input
+              id="inv-rate"
+              type="number"
+              step="0.0001"
+              min="0.0001"
+              value={exchangeRate}
+              onChange={(e) => setExchangeRate(e.target.value)}
+              className="h-9 border-[#E2E8F0] bg-white"
+              required
+            />
+          </div>
+        ) : null}
+      </div>
+
       {/* Line Items */}
       <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
         <div className="flex items-center justify-between gap-2">
@@ -400,7 +509,12 @@ function InvoiceFormInner({
                       <option value="">{tForm("customItem")}</option>
                       {activeServices.map((svc) => (
                         <option key={svc.id} value={svc.id}>
-                          {svc.name} (${svc.price})
+                          {svc.name} (
+                          {formatMoney(
+                            Number(svc.price || 0) * activeRate,
+                            currency
+                          )}
+                          )
                         </option>
                       ))}
                     </select>
@@ -426,8 +540,11 @@ function InvoiceFormInner({
                           return (
                             <option key={tx.id} value={tx.id}>
                               {svcName}
-                              {tx.tooth_number ? ` (#${tx.tooth_number})` : ""} · $
-                              {tx.cost}
+                              {tx.tooth_number ? ` (#${tx.tooth_number})` : ""} ·{" "}
+                              {formatMoney(
+                                Number(tx.cost || 0) * activeRate,
+                                currency
+                              )}
                             </option>
                           )
                         })}
@@ -467,7 +584,7 @@ function InvoiceFormInner({
                   </div>
                   <div className="col-span-5 space-y-1 sm:col-span-3">
                     <Label className="text-xs text-[#16324F]">
-                      {tForm("unitPriceLabel")}
+                      {tForm("unitPriceCurrencyLabel", { currency })}
                     </Label>
                     <Input
                       type="number"
@@ -482,7 +599,7 @@ function InvoiceFormInner({
                   </div>
                   <div className="col-span-3 flex items-center justify-end gap-1 sm:col-span-2">
                     <span className="text-xs font-semibold text-[#16324F]">
-                      {formatMoney(rowTotal)}
+                      {formatMoney(rowTotal, currency)}
                     </span>
                     {items.length > 1 ? (
                       <button
@@ -506,7 +623,7 @@ function InvoiceFormInner({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="inv-discount" className="text-[#16324F]">
-            {tForm("discountInput")}
+            {tForm("discountCurrencyInput", { currency })}
           </Label>
           <Input
             id="inv-discount"
@@ -520,7 +637,7 @@ function InvoiceFormInner({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="inv-tax" className="text-[#16324F]">
-            {tForm("taxInput")}
+            {tForm("taxCurrencyInput", { currency })}
           </Label>
           <Input
             id="inv-tax"
@@ -552,20 +669,26 @@ function InvoiceFormInner({
       <div className="space-y-1 rounded-xl border border-[#087E8B]/25 bg-[#DFF5F5]/55 px-4 py-3 text-xs">
         <div className="flex items-center justify-between text-[#64748B]">
           <span>{t("subtotalLabel")}</span>
-          <span>{formatMoney(subtotalNum)}</span>
+          <span>{formatMoney(subtotalNum, currency)}</span>
         </div>
         <div className="flex items-center justify-between text-[#64748B]">
           <span>{t("discountLabel")}</span>
-          <span>-{formatMoney(discountNum)}</span>
+          <span>-{formatMoney(discountNum, currency)}</span>
         </div>
         <div className="flex items-center justify-between text-[#64748B]">
           <span>{t("taxLabel")}</span>
-          <span>+{formatMoney(taxNum)}</span>
+          <span>+{formatMoney(taxNum, currency)}</span>
         </div>
         <div className="flex items-center justify-between border-t border-[#087E8B]/20 pt-1.5 text-sm font-semibold text-[#16324F]">
           <span>{t("totalLabel")}</span>
-          <span className="text-[#087E8B]">{formatMoney(totalNum)}</span>
+          <span className="text-[#087E8B]">{formatMoney(totalNum, currency)}</span>
         </div>
+        {currency !== "USD" ? (
+          <div className="flex items-center justify-between text-[11px] text-[#64748B]">
+            <span>{t("usdEquivalentLabel")}</span>
+            <span>{formatMoney(usdTotalNum)} USD</span>
+          </div>
+        ) : null}
       </div>
 
       {!isEditing ? (

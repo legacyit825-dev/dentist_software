@@ -15,9 +15,12 @@ import { useTranslations } from "next-intl"
 import {
   canCancelInvoice,
   canEditInvoice,
+  formatInvoiceMoney,
   formatMoney,
   getInvoiceBadgeVariant,
   isInvoiceClosed,
+  parseInvoiceCurrencyNote,
+  parsePaymentCurrencyNote,
 } from "@/components/billing/billingHelpers"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -78,6 +81,10 @@ export function InvoiceDetailDialog({
   const linkedPayments = payments.filter((p) => p.invoice === invoice.id)
   const balanceNum = Number(invoice.balance || 0)
   const statusLabel = t(`invoiceStatuses.${invoice.status}` as never) || invoice.status
+  const invoiceCurrency = parseInvoiceCurrencyNote(invoice.notes)
+  const cleanInvoiceNotes = invoiceCurrency
+    ? invoiceCurrency.cleanNotes
+    : invoice.notes
 
   return (
     <Dialog
@@ -124,7 +131,12 @@ export function InvoiceDetailDialog({
             <div>
               <p className="text-[#64748B]">{t("balanceLabel")}</p>
               <p className="mt-0.5 font-semibold text-[#087E8B]">
-                {formatMoney(invoice.balance)}
+                {formatInvoiceMoney(invoice.balance, invoiceCurrency)}
+                {invoiceCurrency ? (
+                  <span className="ml-1 font-normal text-[#64748B]">
+                    ({formatMoney(invoice.balance)} USD)
+                  </span>
+                ) : null}
               </p>
             </div>
           </div>
@@ -165,10 +177,10 @@ export function InvoiceDetailDialog({
                           {item.quantity}
                         </td>
                         <td className="px-3 py-2.5 text-right text-[#64748B]">
-                          {formatMoney(item.unit_price)}
+                          {formatInvoiceMoney(item.unit_price, invoiceCurrency)}
                         </td>
                         <td className="px-3 py-2.5 text-right font-semibold text-[#16324F]">
-                          {formatMoney(item.line_total)}
+                          {formatInvoiceMoney(item.line_total, invoiceCurrency)}
                         </td>
                       </tr>
                     ))}
@@ -182,37 +194,46 @@ export function InvoiceDetailDialog({
           <div className="space-y-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs">
             <div className="flex justify-between text-[#64748B]">
               <span>{t("subtotalLabel")}</span>
-              <span>{formatMoney(invoice.subtotal)}</span>
+              <span>{formatInvoiceMoney(invoice.subtotal, invoiceCurrency)}</span>
             </div>
             <div className="flex justify-between text-[#64748B]">
               <span>{t("discountLabel")}</span>
-              <span>-{formatMoney(invoice.discount)}</span>
+              <span>-{formatInvoiceMoney(invoice.discount, invoiceCurrency)}</span>
             </div>
             <div className="flex justify-between text-[#64748B]">
               <span>{t("taxLabel")}</span>
-              <span>+{formatMoney(invoice.tax)}</span>
+              <span>+{formatInvoiceMoney(invoice.tax, invoiceCurrency)}</span>
             </div>
             <div className="flex justify-between border-t border-[#E2E8F0] pt-1.5 font-semibold text-[#16324F]">
               <span>{t("totalLabel")}</span>
-              <span>{formatMoney(invoice.total)}</span>
+              <span>{formatInvoiceMoney(invoice.total, invoiceCurrency)}</span>
             </div>
             <div className="flex justify-between text-[#64748B]">
               <span>{t("paidLabel")}</span>
-              <span>{formatMoney(invoice.paid_amount)}</span>
+              <span>{formatInvoiceMoney(invoice.paid_amount, invoiceCurrency)}</span>
             </div>
             <div className="flex justify-between text-sm font-semibold text-[#087E8B]">
               <span>{t("balanceLabel")}</span>
-              <span>{formatMoney(invoice.balance)}</span>
+              <span>{formatInvoiceMoney(invoice.balance, invoiceCurrency)}</span>
             </div>
+            {invoiceCurrency ? (
+              <div className="flex justify-between border-t border-[#E2E8F0] pt-1 text-[11px] text-[#64748B]">
+                <span>{t("usdEquivalentLabel")}</span>
+                <span>
+                  {formatMoney(invoice.total)} USD ({t("balanceLabel")}:{" "}
+                  {formatMoney(invoice.balance)} USD)
+                </span>
+              </div>
+            ) : null}
           </div>
 
-          {invoice.notes ? (
+          {cleanInvoiceNotes ? (
             <div className="space-y-1">
               <h3 className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
                 {tDetail("notesHeading")}
               </h3>
               <p className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-[#64748B]">
-                {invoice.notes}
+                {cleanInvoiceNotes}
               </p>
             </div>
           ) : null}
@@ -241,6 +262,7 @@ export function InvoiceDetailDialog({
                     confirmState?.kind === "refund-payment" &&
                     confirmState.id === payment.id
 
+                  const currencyInfo = parsePaymentCurrencyNote(payment.notes)
                   return (
                     <div
                       key={payment.id}
@@ -250,7 +272,12 @@ export function InvoiceDetailDialog({
                         <p className="font-mono font-semibold text-[#16324F]">
                           {payment.receipt_number} ·{" "}
                           <span className="text-[#087E8B]">
-                            {formatMoney(payment.amount)}
+                            {currencyInfo
+                              ? `${formatMoney(
+                                  currencyInfo.localAmount,
+                                  currencyInfo.currency
+                                )} (${formatMoney(payment.amount)} USD)`
+                              : formatMoney(payment.amount)}
                           </span>
                         </p>
                         <p className="text-[#64748B]">

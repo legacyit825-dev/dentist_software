@@ -23,10 +23,12 @@ import {
   buildTimelineSeries,
   OverviewSparkline,
 } from "@/components/dashboard/OverviewSparkline"
+import { EntityAvatar } from "@/components/shared/PhotoAvatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { hasPermission, SUPPORTED_ROLES } from "@/config/roles"
+import { useClinicPhotos } from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
 import {
   clinicApiService,
@@ -41,6 +43,7 @@ export default function ClinicDashboardPage() {
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
   const role = session?.activeRole
+  const { getPatientPhoto } = useClinicPhotos(clinicId)
 
   const canPatients = hasPermission(role, "patients:read", activeClinic)
   const canAppointments = hasPermission(role, "appointments:read", activeClinic)
@@ -491,9 +494,21 @@ export default function ClinicDashboardPage() {
                               {appt.type}
                             </p>
                           </td>
-                          <td className="py-3 pr-4 font-medium text-[#16324F]">
-                            {patientMap.get(appt.patient) ??
-                              `${tCommon("patient")} #${appt.patient}`}
+                          <td className="py-3 pr-4">
+                            <div className="flex items-center gap-2.5">
+                              <EntityAvatar
+                                src={getPatientPhoto(appt.patient)}
+                                name={
+                                  patientMap.get(appt.patient) ??
+                                  `${tCommon("patient")} #${appt.patient}`
+                                }
+                                size="sm"
+                              />
+                              <span className="font-medium text-[#16324F]">
+                                {patientMap.get(appt.patient) ??
+                                  `${tCommon("patient")} #${appt.patient}`}
+                              </span>
+                            </div>
                           </td>
                           <td className="py-3 pr-4 text-[#64748B]">
                             {(appt.service && serviceMap.get(appt.service)) ||

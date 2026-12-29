@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
+  Camera,
   Check,
   Copy,
   Mail,
@@ -18,11 +19,27 @@ import { StaggerGroup } from "@/components/animations/StaggerGroup"
 import { SuccessCheckmark } from "@/components/animations/SuccessCheckmark"
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
+import {
+  EntityAvatar,
+  PhotoUploadField,
+} from "@/components/shared/PhotoAvatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  setStaffPhoto,
+  setStaffPhotoByEmail,
+  useClinicPhotos,
+} from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
 import { clinicApiService } from "@/services/clinicApiService"
 import { invitationEmailService } from "@/services/invitationEmailService"
@@ -30,15 +47,24 @@ import { invitationEmailService } from "@/services/invitationEmailService"
 export default function ClinicStaffManagementPage() {
   const locale = useLocale()
   const t = useTranslations("DashboardPages.staff")
+  const tPhotos = useTranslations("DashboardPages.photos")
   const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
   const queryClient = useQueryClient()
   const clinicId = activeClinic?.id ?? ""
   const clinicName = activeClinic?.name ?? tCommon("clinicFallback")
+  const { getStaffPhoto } = useClinicPhotos(clinicId)
 
   const [inviteEmail, setInviteEmail] = useState("")
   const [inviteName, setInviteName] = useState("")
   const [inviteRoleId, setInviteRoleId] = useState<string>("")
+  const [invitePhoto, setInvitePhoto] = useState<string | null>(null)
+  const [staffPhotoTarget, setStaffPhotoTarget] = useState<{
+    id: number
+    name: string
+    email: string
+  } | null>(null)
+  const [staffPhotoValue, setStaffPhotoValue] = useState<string | null>(null)
   const [formFeedback, setFormFeedback] = useState("")
   const [formError, setFormError] = useState("")
   const [inviteActionFeedback, setInviteActionFeedback] = useState("")
@@ -89,8 +115,12 @@ export default function ClinicStaffManagementPage() {
       return { created, emailResult }
     },
     onSuccess: async ({ created, emailResult }) => {
+      if (invitePhoto && clinicId) {
+        setStaffPhotoByEmail(clinicId, created.email, invitePhoto)
+      }
       setInviteEmail("")
       setInviteName("")
+      setInvitePhoto(null)
       setFormError("")
       if (emailResult.sent) {
         setFormFeedback(t("inviteGmailSent", { email: created.email }))
@@ -249,55 +279,87 @@ export default function ClinicStaffManagementPage() {
                   {staffList.map((member) => {
                     const roleObj = roleMap.get(member.role)
                     const isSelf = String(member.id) === session?.userId
+                    const staffPhoto = getStaffPhoto(member.id, member.email)
                     return (
                       <div
                         key={member.id}
                         className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
                       >
-                        <div className="space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-semibold text-[#16324F]">
-                              {member.name}
+                        <div className="flex items-center gap-3">
+                          <EntityAvatar
+                            src={staffPhoto}
+                            name={member.name}
+                            size="md"
+                          />
+                          <div className="space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-semibold text-[#16324F]">
+                                {member.name}
+                              </p>
+                              <Badge variant="outline">
+                                {roleObj?.name ?? `Role #${member.role}`}
+                              </Badge>
+                              <Badge variant={member.is_active ? "default" : "secondary"}>
+                                {member.is_active
+                                  ? tCommon("active")
+                                  : tCommon("inactive")}
+                              </Badge>
+                              {isSelf ? (
+                                <span className="text-[11px] font-medium text-[#087E8B]">
+                                  {tCommon("you")}
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="font-mono text-xs text-[#64748B]">
+                              {member.email}
+                              {member.specialization
+                                ? ` · ${member.specialization}`
+                                : ""}
                             </p>
-                            <Badge variant="outline">
-                              {roleObj?.name ?? `Role #${member.role}`}
-                            </Badge>
-                            <Badge variant={member.is_active ? "default" : "secondary"}>
-                              {member.is_active
-                                ? tCommon("active")
-                                : tCommon("inactive")}
-                            </Badge>
-                            {isSelf ? (
-                              <span className="text-[11px] font-medium text-[#087E8B]">
-                                {tCommon("you")}
-                              </span>
-                            ) : null}
                           </div>
-                          <p className="font-mono text-xs text-[#64748B]">
-                            {member.email}
-                            {member.specialization
-                              ? ` · ${member.specialization}`
-                              : ""}
-                          </p>
                         </div>
 
-                        {!isSelf ? (
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={toggleStaffMutation.isPending}
-                            onClick={() =>
-                              void toggleStaffMutation.mutateAsync({
+                            onClick={() => {
+                              setStaffPhotoTarget({
                                 id: member.id,
-                                nextActive: !member.is_active,
+                                name: member.name,
+                                email: member.email,
                               })
-                            }
+                              setStaffPhotoValue(staffPhoto)
+                            }}
                             className="h-8 border-[#E2E8F0] bg-white text-xs text-[#16324F]"
                           >
-                            {member.is_active ? t("deactivate") : t("activate")}
+                            <Camera className="size-3.5 text-[#087E8B]" />
+                            <span>
+                              {staffPhoto
+                                ? tPhotos("changePhoto")
+                                : tPhotos("addPhotoBtn")}
+                            </span>
                           </Button>
-                        ) : null}
+
+                          {!isSelf ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={toggleStaffMutation.isPending}
+                              onClick={() =>
+                                void toggleStaffMutation.mutateAsync({
+                                  id: member.id,
+                                  nextActive: !member.is_active,
+                                })
+                              }
+                              className="h-8 border-[#E2E8F0] bg-white text-xs text-[#16324F]"
+                            >
+                              {member.is_active ? t("deactivate") : t("activate")}
+                            </Button>
+                          ) : null}
+                        </div>
                       </div>
                     )
                   })}
@@ -383,6 +445,19 @@ export default function ClinicStaffManagementPage() {
                     </select>
                   </div>
 
+                  <PhotoUploadField
+                    value={invitePhoto}
+                    name={inviteName.trim() || inviteEmail.trim() || "Staff"}
+                    label={tPhotos("staffPhotoLabel")}
+                    uploadLabel={tPhotos("uploadPhoto")}
+                    changeLabel={tPhotos("changePhoto")}
+                    removeLabel={tPhotos("removePhoto")}
+                    hint={tPhotos("photoHint")}
+                    invalidTypeError={tPhotos("errInvalidType")}
+                    fileTooLargeError={tPhotos("errTooLarge")}
+                    onChange={setInvitePhoto}
+                  />
+
                   {formError ? (
                     <p
                       role="alert"
@@ -444,29 +519,37 @@ export default function ClinicStaffManagementPage() {
                       const isResendingThis =
                         resendMutation.isPending && resendingId === inv.id
                       const isCopied = copiedId === inv.id
+                      const inviteAvatar = getStaffPhoto(null, inv.email)
                       return (
                         <div
                           key={inv.id}
                           className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
                         >
-                          <div className="space-y-0.5">
-                            <p className="font-semibold text-[#16324F]">
-                              {inv.email}
-                              {inv.name ? ` · ${inv.name}` : ""}
-                            </p>
-                            <p className="text-[#64748B]">
-                              {t("rolePrefix")}{" "}
-                              {roleMap.get(inv.role)?.name ?? `#${inv.role}`} ·{" "}
-                              {tCommon("status")}:{" "}
-                              <span className="font-medium text-[#087E8B]">
-                                {inv.status}
-                              </span>
-                              {inv.expires_at
-                                ? ` · ${t("expiresLabel", {
-                                    date: new Date(inv.expires_at).toLocaleDateString(),
-                                  })}`
-                                : ""}
-                            </p>
+                          <div className="flex items-center gap-2.5">
+                            <EntityAvatar
+                              src={inviteAvatar}
+                              name={inv.name || inv.email}
+                              size="sm"
+                            />
+                            <div className="space-y-0.5">
+                              <p className="font-semibold text-[#16324F]">
+                                {inv.email}
+                                {inv.name ? ` · ${inv.name}` : ""}
+                              </p>
+                              <p className="text-[#64748B]">
+                                {t("rolePrefix")}{" "}
+                                {roleMap.get(inv.role)?.name ?? `#${inv.role}`} ·{" "}
+                                {tCommon("status")}:{" "}
+                                <span className="font-medium text-[#087E8B]">
+                                  {inv.status}
+                                </span>
+                                {inv.expires_at
+                                  ? ` · ${t("expiresLabel", {
+                                      date: new Date(inv.expires_at).toLocaleDateString(),
+                                    })}`
+                                  : ""}
+                              </p>
+                            </div>
                           </div>
 
                           {inv.status === "pending" ? (
@@ -528,6 +611,64 @@ export default function ClinicStaffManagementPage() {
             </Card>
           </div>
         </div>
+
+        {/* Staff Photo Dialog */}
+        <Dialog
+          open={Boolean(staffPhotoTarget)}
+          onOpenChange={(open) => !open && setStaffPhotoTarget(null)}
+        >
+          <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-semibold text-[#16324F]">
+                {tPhotos("editStaffPhotoTitle")}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#64748B]">
+                {staffPhotoTarget?.name} · {staffPhotoTarget?.email}
+              </DialogDescription>
+            </DialogHeader>
+
+            {staffPhotoTarget ? (
+              <div className="space-y-4 pt-1">
+                <PhotoUploadField
+                  value={staffPhotoValue}
+                  name={staffPhotoTarget.name}
+                  label={tPhotos("staffPhotoLabel")}
+                  uploadLabel={tPhotos("uploadPhoto")}
+                  changeLabel={tPhotos("changePhoto")}
+                  removeLabel={tPhotos("removePhoto")}
+                  hint={tPhotos("photoHint")}
+                  invalidTypeError={tPhotos("errInvalidType")}
+                  fileTooLargeError={tPhotos("errTooLarge")}
+                  onChange={setStaffPhotoValue}
+                />
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setStaffPhotoTarget(null)}
+                  >
+                    {tCommon("cancel")}
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setStaffPhoto(
+                        clinicId,
+                        staffPhotoTarget.id,
+                        staffPhotoTarget.email,
+                        staffPhotoValue
+                      )
+                      setStaffPhotoTarget(null)
+                    }}
+                    className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
+                  >
+                    {tPhotos("savePhotoBtn")}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </DialogContent>
+        </Dialog>
       </DashboardShell>
     </ProtectedRouteGuard>
   )

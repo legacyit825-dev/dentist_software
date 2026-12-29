@@ -8,6 +8,10 @@ import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
+import {
+  EntityAvatar,
+  PhotoUploadField,
+} from "@/components/shared/PhotoAvatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -22,6 +26,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { hasPermission } from "@/config/roles"
+import { setPatientPhoto, useClinicPhotos } from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
 import {
   clinicApiService,
@@ -30,6 +35,7 @@ import {
 
 export default function ClinicPatientsPage() {
   const t = useTranslations("DashboardPages.patients")
+  const tPhotos = useTranslations("DashboardPages.photos")
   const tOdont = useTranslations("DashboardPages.odontogram")
   const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic } = useAuth()
@@ -40,6 +46,7 @@ export default function ClinicPatientsPage() {
   const canWrite = hasPermission(role, "patients:write", activeClinic)
   const canRegisterPatient = canWrite && role !== "DENTIST"
   const canClinicalRead = hasPermission(role, "clinical:read", activeClinic)
+  const { getPatientPhoto } = useClinicPhotos(clinicId)
 
   const [search, setSearch] = useState("")
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -49,12 +56,14 @@ export default function ClinicPatientsPage() {
   const [email, setEmail] = useState("")
   const [dateOfBirth, setDateOfBirth] = useState("")
   const [address, setAddress] = useState("")
+  const [registerPhoto, setRegisterPhoto] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState("")
 
   const [editingPatient, setEditingPatient] = useState<DjangoPatientDto | null>(null)
   const [editPhone, setEditPhone] = useState("")
   const [editEmail, setEditEmail] = useState("")
   const [editAddress, setEditAddress] = useState("")
+  const [editPhoto, setEditPhoto] = useState<string | null>(null)
 
   const [historyPatient, setHistoryPatient] = useState<DjangoPatientDto | null>(null)
   const [histType, setHistType] = useState("allergy")
@@ -78,7 +87,7 @@ export default function ClinicPatientsPage() {
     if (!firstName.trim()) return
     setErrorMessage("")
     try {
-      await clinicApiService.createPatient({
+      const created = await clinicApiService.createPatient({
         first_name: firstName.trim(),
         last_name: lastName.trim(),
         phone: phone.trim(),
@@ -86,12 +95,16 @@ export default function ClinicPatientsPage() {
         date_of_birth: dateOfBirth || null,
         address: address.trim(),
       })
+      if (registerPhoto && clinicId) {
+        setPatientPhoto(clinicId, created.id, registerPhoto)
+      }
       setFirstName("")
       setLastName("")
       setPhone("")
       setEmail("")
       setDateOfBirth("")
       setAddress("")
+      setRegisterPhoto(null)
       setDialogOpen(false)
       await queryClient.invalidateQueries({
         queryKey: ["clinic", clinicId, "patients"],
@@ -113,7 +126,11 @@ export default function ClinicPatientsPage() {
         email: editEmail.trim(),
         address: editAddress.trim(),
       })
+      if (clinicId) {
+        setPatientPhoto(clinicId, editingPatient.id, editPhoto)
+      }
       setEditingPatient(null)
+      setEditPhoto(null)
       await queryClient.invalidateQueries({
         queryKey: ["clinic", clinicId, "patients"],
       })
@@ -200,12 +217,21 @@ export default function ClinicPatientsPage() {
                         {patient.patient_code}
                       </td>
                       <td className="py-3.5 pr-4">
-                        <p className="font-semibold text-[#16324F]">
-                          {patient.first_name} {patient.last_name}
-                        </p>
-                        <p className="text-xs text-[#64748B]">
-                          {tCommon("dob")} {patient.date_of_birth ?? "—"}
-                        </p>
+                        <div className="flex items-center gap-2.5">
+                          <EntityAvatar
+                            src={getPatientPhoto(patient.id)}
+                            name={`${patient.first_name} ${patient.last_name}`.trim()}
+                            size="sm"
+                          />
+                          <div>
+                            <p className="font-semibold text-[#16324F]">
+                              {patient.first_name} {patient.last_name}
+                            </p>
+                            <p className="text-xs text-[#64748B]">
+                              {tCommon("dob")} {patient.date_of_birth ?? "—"}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="py-3.5 pr-4 text-xs text-[#64748B]">
                         <p>{patient.phone || "—"}</p>
@@ -255,6 +281,7 @@ export default function ClinicPatientsPage() {
                                 setEditPhone(patient.phone)
                                 setEditEmail(patient.email)
                                 setEditAddress(patient.address)
+                                setEditPhoto(getPatientPhoto(patient.id))
                               }}
                               className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#16324F]"
                             >
@@ -274,8 +301,14 @@ export default function ClinicPatientsPage() {
 
         {/* Register Patient Dialog */}
         {canRegisterPatient ? (
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
+          <Dialog
+            open={dialogOpen}
+            onOpenChange={(open) => {
+              setDialogOpen(open)
+              if (!open) setRegisterPhoto(null)
+            }}
+          >
+          <DialogContent className="max-h-[90vh] overflow-y-auto border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
                 {t("createTitle")}
@@ -285,6 +318,20 @@ export default function ClinicPatientsPage() {
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreatePatient} className="mt-2 space-y-4">
+              <PhotoUploadField
+                value={registerPhoto}
+                name={
+                  `${firstName} ${lastName}`.trim() || tCommon("patient")
+                }
+                label={tPhotos("patientPhotoLabel")}
+                uploadLabel={tPhotos("uploadPhoto")}
+                changeLabel={tPhotos("changePhoto")}
+                removeLabel={tPhotos("removePhoto")}
+                hint={tPhotos("photoHint")}
+                invalidTypeError={tPhotos("errInvalidType")}
+                fileTooLargeError={tPhotos("errTooLarge")}
+                onChange={setRegisterPhoto}
+              />
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="pat-first">{t("firstNameLabel")}</Label>
@@ -368,7 +415,7 @@ export default function ClinicPatientsPage() {
           open={Boolean(editingPatient)}
           onOpenChange={(open) => !open && setEditingPatient(null)}
         >
-          <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
+          <DialogContent className="max-h-[90vh] overflow-y-auto border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold text-[#16324F]">
                 {t("editTitle")}
@@ -382,6 +429,20 @@ export default function ClinicPatientsPage() {
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSaveContact} className="mt-2 space-y-4">
+              {editingPatient ? (
+                <PhotoUploadField
+                  value={editPhoto}
+                  name={`${editingPatient.first_name} ${editingPatient.last_name}`.trim()}
+                  label={tPhotos("patientPhotoLabel")}
+                  uploadLabel={tPhotos("uploadPhoto")}
+                  changeLabel={tPhotos("changePhoto")}
+                  removeLabel={tPhotos("removePhoto")}
+                  hint={tPhotos("photoHint")}
+                  invalidTypeError={tPhotos("errInvalidType")}
+                  fileTooLargeError={tPhotos("errTooLarge")}
+                  onChange={setEditPhoto}
+                />
+              ) : null}
               <div className="space-y-1.5">
                 <Label htmlFor="edit-pat-phone">{tCommon("phone")}</Label>
                 <Input

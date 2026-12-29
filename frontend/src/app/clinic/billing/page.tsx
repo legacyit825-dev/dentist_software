@@ -27,11 +27,18 @@ import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import {
   canCancelInvoice,
   canEditInvoice,
+  encodePaymentCurrencyNote,
+  formatInvoiceMoney,
   formatMoney,
+  getCurrencyOption,
   getInvoiceBadgeVariant,
   INVOICE_STATUS_OPTIONS,
   isInvoiceClosed,
+  parseInvoiceCurrencyNote,
+  parsePaymentCurrencyNote,
+  PAYMENT_CURRENCIES,
   PAYMENT_METHOD_OPTIONS,
+  type PaymentCurrencyCode,
 } from "@/components/billing/billingHelpers"
 import { InvoiceDetailDialog } from "@/components/billing/InvoiceDetailDialog"
 import { InvoiceFormDialog } from "@/components/billing/InvoiceFormDialog"
@@ -98,6 +105,8 @@ export default function ClinicBillingPage() {
   >(null)
 
   // Payment form state
+  const [currency, setCurrency] = useState<PaymentCurrencyCode>("USD")
+  const [exchangeRate, setExchangeRate] = useState("1")
   const [amount, setAmount] = useState("")
   const [method, setMethod] = useState<DjangoPaymentMethod>("card")
   const [reference, setReference] = useState("")
@@ -211,7 +220,10 @@ export default function ClinicBillingPage() {
       setBannerSuccess(
         t("notices.invoiceCreated", {
           number: created.invoice_number,
-          total: formatMoney(created.total),
+          total: formatInvoiceMoney(
+            created.total,
+            parseInvoiceCurrencyNote(created.notes)
+          ),
         })
       )
       setInvoiceDialogOpen(false)
@@ -393,11 +405,40 @@ export default function ClinicBillingPage() {
   }
 
   function openPaymentModal(invoice: DjangoInvoiceDto) {
+    const invCurrency = parseInvoiceCurrencyNote(invoice.notes)
+    const initialCode = invCurrency?.currency ?? "USD"
+    const initialRate = invCurrency?.ratePerUsd ?? 1
+    const baseUsd = Number(invoice.balance || invoice.total || 0)
+
     setPaymentModalInvoice(invoice)
-    setAmount(invoice.balance || invoice.total || "")
+    setCurrency(initialCode)
+    setExchangeRate(String(initialRate))
+    setAmount(
+      baseUsd > 0 ? (baseUsd * initialRate).toFixed(2) : ""
+    )
     setMethod("card")
     setReference("")
     setNotes("")
+    setPaymentFormError("")
+  }
+
+  function handleCurrencyChange(nextCode: PaymentCurrencyCode) {
+    const prevRate = Number(exchangeRate)
+    const currentAmountNum = Number(amount)
+    const usdBase =
+      !Number.isNaN(currentAmountNum) &&
+      currentAmountNum > 0 &&
+      !Number.isNaN(prevRate) &&
+      prevRate > 0
+        ? currentAmountNum / prevRate
+        : Number(paymentModalInvoice?.balance || paymentModalInvoice?.total || 0)
+
+    const nextOption = getCurrencyOption(nextCode)
+    setCurrency(nextCode)
+    setExchangeRate(String(nextOption.defaultRatePerUsd))
+    if (!Number.isNaN(usdBase) && usdBase > 0) {
+      setAmount((usdBase * nextOption.defaultRatePerUsd).toFixed(2))
+    }
     setPaymentFormError("")
   }
 
@@ -409,13 +450,23 @@ export default function ClinicBillingPage() {
       setPaymentFormError(t("errValidAmount"))
       return
     }
+    const rateNum = currency === "USD" ? 1 : Number(exchangeRate)
+    if (Number.isNaN(rateNum) || rateNum <= 0) {
+      setPaymentFormError(t("errValidRate"))
+      return
+    }
+    const usdEquivalent = currency === "USD" ? numeric : numeric / rateNum
+    if (Number.isNaN(usdEquivalent) || usdEquivalent <= 0) {
+      setPaymentFormError(t("errValidAmount"))
+      return
+    }
     setPaymentFormError("")
     await paymentMutation.mutateAsync({
       invoice: paymentModalInvoice.id,
-      amount: numeric.toFixed(2),
+      amount: usdEquivalent.toFixed(2),
       method,
       reference: reference.trim() || undefined,
-      notes: notes.trim() || undefined,
+      notes: encodePaymentCurrencyNote(notes, currency, numeric, rateNum),
     })
   }
 
@@ -608,6 +659,7 @@ export default function ClinicBillingPage() {
                     const isConfirmCancel =
                       confirmRowAction?.kind === "cancel-invoice" &&
                       confirmRowAction.id === invoice.id
+                    const invoiceCurrency = parseInvoiceCurrencyNote(invoice.notes)
 
                     return (
                       <div
@@ -626,6 +678,11 @@ export default function ClinicBillingPage() {
                             <Badge variant={getInvoiceBadgeVariant(invoice.status)}>
                               {statusLabel}
                             </Badge>
+                            {invoiceCurrency ? (
+                              <Badge variant="muted">
+                                {invoiceCurrency.currency}
+                              </Badge>
+                            ) : null}
                             <span className="text-xs text-[#64748B]">
                               {t("issuedLabel", { date: invoice.issued_on })}
                             </span>
@@ -643,7 +700,10 @@ export default function ClinicBillingPage() {
                               {invoice.items
                                 .map(
                                   (it) =>
-                                    `${it.description} (${formatMoney(it.line_total)})`
+                                    `${it.description} (${formatInvoiceMoney(
+                                      it.line_total,
+                                      invoiceCurrency
+                                    )})`
                                 )
                                 .join(" · ")}
                             </p>
@@ -653,13 +713,26 @@ export default function ClinicBillingPage() {
                         <div className="flex flex-wrap items-center gap-2.5">
                           <div className="mr-1 text-left text-xs lg:text-right">
                             <p className="font-semibold text-[#16324F]">
-                              {t("totalLabel")}: {formatMoney(invoice.total)}
+                              {t("totalLabel")}:{" "}
+                              {formatInvoiceMoney(invoice.total, invoiceCurrency)}
+                              {invoiceCurrency ? (
+                                <span className="ml-1 font-normal text-[#64748B]">
+                                  ({formatMoney(invoice.total)} USD)
+                                </span>
+                              ) : null}
                             </p>
                             <p className="text-[#64748B]">
-                              {t("paidLabel")}: {formatMoney(invoice.paid_amount)} ·{" "}
-                              {t("balanceLabel")}:{" "}
+                              {t("paidLabel")}:{" "}
+                              {formatInvoiceMoney(
+                                invoice.paid_amount,
+                                invoiceCurrency
+                              )}{" "}
+                              · {t("balanceLabel")}:{" "}
                               <span className="font-medium text-[#087E8B]">
-                                {formatMoney(invoice.balance)}
+                                {formatInvoiceMoney(
+                                  invoice.balance,
+                                  invoiceCurrency
+                                )}
                               </span>
                             </p>
                           </div>
@@ -855,9 +928,26 @@ export default function ClinicBillingPage() {
 
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="secondary">{statusLabel}</Badge>
-                          <span className="font-semibold text-[#087E8B]">
-                            {formatMoney(payment.amount)}
-                          </span>
+                          {(() => {
+                            const currencyInfo = parsePaymentCurrencyNote(
+                              payment.notes
+                            )
+                            return currencyInfo ? (
+                              <span className="font-semibold text-[#087E8B]">
+                                {formatMoney(
+                                  currencyInfo.localAmount,
+                                  currencyInfo.currency
+                                )}{" "}
+                                <span className="text-[11px] font-normal text-[#64748B]">
+                                  ({formatMoney(payment.amount)} USD)
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-[#087E8B]">
+                                {formatMoney(payment.amount)}
+                              </span>
+                            )
+                          })()}
 
                           {canWriteBilling && isCompleted ? (
                             isVoidConfirm ? (
@@ -1006,27 +1096,100 @@ export default function ClinicBillingPage() {
               <DialogDescription className="text-xs text-[#64748B]">
                 {paymentModalInvoice?.invoice_number} ·{" "}
                 {paymentModalInvoice
-                  ? formatMoney(paymentModalInvoice.balance)
+                  ? formatInvoiceMoney(
+                      paymentModalInvoice.balance,
+                      parseInvoiceCurrencyNote(paymentModalInvoice.notes)
+                    )
                   : ""}
               </DialogDescription>
             </DialogHeader>
 
             <form onSubmit={handleRecordPayment} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="pay-amount" className="text-[#16324F]">
-                  {t("amountLabel")}
+                <Label htmlFor="pay-currency" className="text-[#16324F]">
+                  {t("currencyLabel")}
                 </Label>
-                <Input
-                  id="pay-amount"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="h-9 border-[#E2E8F0] bg-white"
-                  required
-                />
+                <select
+                  id="pay-currency"
+                  value={currency}
+                  onChange={(e) =>
+                    handleCurrencyChange(e.target.value as PaymentCurrencyCode)
+                  }
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-sm text-[#16324F] outline-none focus-visible:border-[#087E8B]"
+                >
+                  {PAYMENT_CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {t(`currencies.${c.code}`)}
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              <div
+                className={
+                  currency === "USD"
+                    ? "space-y-1.5"
+                    : "grid grid-cols-1 gap-3 sm:grid-cols-2"
+                }
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="pay-amount" className="text-[#16324F]">
+                    {t("amountCurrencyLabel", { currency })}
+                  </Label>
+                  <Input
+                    id="pay-amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="h-9 border-[#E2E8F0] bg-white"
+                    required
+                  />
+                </div>
+
+                {currency !== "USD" ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pay-rate" className="text-[#16324F]">
+                      {t("exchangeRateLabel", { currency })}
+                    </Label>
+                    <Input
+                      id="pay-rate"
+                      type="number"
+                      step="0.0001"
+                      min="0.0001"
+                      value={exchangeRate}
+                      onChange={(e) => setExchangeRate(e.target.value)}
+                      className="h-9 border-[#E2E8F0] bg-white"
+                      required
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              {currency !== "USD" ? (
+                <div className="rounded-lg border border-[#087E8B]/25 bg-[#DFF5F5]/60 px-3 py-2 text-xs text-[#16324F]">
+                  {(() => {
+                    const numAmt = Number(amount)
+                    const numRate = Number(exchangeRate)
+                    const usdVal =
+                      !Number.isNaN(numAmt) &&
+                      numAmt > 0 &&
+                      !Number.isNaN(numRate) &&
+                      numRate > 0
+                        ? numAmt / numRate
+                        : 0
+                    return (
+                      <span>
+                        {t("usdEquivalentLabel")}{" "}
+                        <strong className="text-[#087E8B]">
+                          {formatMoney(usdVal)} USD
+                        </strong>
+                      </span>
+                    )
+                  })()}
+                </div>
+              ) : null}
 
               <div className="space-y-1.5">
                 <Label htmlFor="pay-method" className="text-[#16324F]">
