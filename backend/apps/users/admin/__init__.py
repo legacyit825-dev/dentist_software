@@ -49,6 +49,7 @@ class UserAdmin(BaseUserAdmin):
                 "fields": (
                     "name",
                     "slug",
+                    "profile_picture",
                     "clinic",
                     "role",
                     "phone",

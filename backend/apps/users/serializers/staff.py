@@ -10,6 +10,10 @@ from apps.users.models import (
     User,
     UserPermissionOverride,
 )
+from apps.users.services.profile_pictures import (
+    delete_profile_picture,
+    validate_profile_picture as validate_profile_picture_file,
+)
 
 
 class RoleSerializer(serializers.ModelSerializer):
@@ -47,6 +51,7 @@ class StaffSerializer(serializers.ModelSerializer):
     )
     permissions = serializers.SerializerMethodField()
     permission_overrides = PermissionOverrideField(required=False)
+    profile_picture = serializers.FileField(required=False, allow_null=True)
 
     class Meta:
         model = User
@@ -55,6 +60,7 @@ class StaffSerializer(serializers.ModelSerializer):
             "email",
             "name",
             "slug",
+            "profile_picture",
             "role",
             "permissions",
             "permission_overrides",
@@ -71,6 +77,15 @@ class StaffSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_permissions(self, obj):
         return sorted(obj.permission_slugs())
+
+    def validate_profile_picture(self, value):
+        if value is None:
+            return value
+        try:
+            validate_profile_picture_file(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
+        return value
 
     def validate_permission_overrides(self, value):
         if not isinstance(value, dict):
@@ -182,6 +197,7 @@ class StaffSerializer(serializers.ModelSerializer):
         return user
 
     def update(self, instance, validated_data):
+        old_picture = instance.profile_picture
         password = validated_data.pop("password", None)
         overrides = validated_data.pop("permission_overrides", None)
         instance = super().update(instance, validated_data)
@@ -190,6 +206,9 @@ class StaffSerializer(serializers.ModelSerializer):
             instance.save(update_fields=["password", "updated_at"])
         if overrides is not None:
             self._apply_permission_overrides(instance, overrides)
+        new_name = instance.profile_picture.name if instance.profile_picture else ""
+        if old_picture and old_picture.name and old_picture.name != new_name:
+            delete_profile_picture(old_picture)
         return instance
 
 

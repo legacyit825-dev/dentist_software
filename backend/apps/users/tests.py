@@ -1,10 +1,13 @@
 import re
+import shutil
+import tempfile
 from datetime import timedelta
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from django.core import mail
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -12,6 +15,9 @@ from rest_framework.test import APIClient
 from apps.clinics.models import Clinic
 from apps.subscriptions.models import Plan, Subscription
 from apps.users.models import Invitation, Role, User
+
+JPEG_BYTES = b"\xff\xd8\xff\xe0" + b"\x00" * 64
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
 class AuthEndpointsTests(TestCase):
@@ -110,6 +116,151 @@ class AuthEndpointsTests(TestCase):
         self.client.force_authenticate(user=self.user)
         response = self.client.post("/v1/users/auth/logout/")
         self.assertEqual(response.status_code, 204)
+
+
+class ProfilePictureApiTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.media_dir = tempfile.mkdtemp()
+        self.override = override_settings(MEDIA_ROOT=self.media_dir)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        self.addCleanup(shutil.rmtree, self.media_dir, ignore_errors=True)
+
+        self.client = APIClient()
+        self.clinic = Clinic.objects.create(name="Avatar Clinic")
+        self.user = User.objects.create_user(
+            "avatar@clinic.test",
+            "secret123",
+            name="Avatar User",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="clinic-admin"),
+        )
+        self.staff = User.objects.create_user(
+            "staff-avatar@clinic.test",
+            "secret123",
+            name="Staff Avatar",
+            clinic=self.clinic,
+            role=Role.objects.get(slug="receptionist"),
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def _image(self, name="avatar.jpg", content=JPEG_BYTES, content_type="image/jpeg"):
+        return SimpleUploadedFile(name, content, content_type=content_type)
+
+    def _upload_me(self, upload=None):
+        return self.client.patch(
+            "/v1/users/auth/me/",
+            {"profile_picture": upload or self._image()},
+            format="multipart",
+        )
+
+    def test_me_upload_updates_profile_picture(self):
+        response = self._upload_me()
+        self.assertEqual(response.status_code, 200)
+        url = response.data["profile_picture"]
+        self.assertTrue(url.startswith("/media/users/profile-pictures/"))
+        self.assertTrue(url.endswith(".jpg"))
+
+        self.user.refresh_from_db()
+        self.assertTrue(
+            self.user.profile_picture.name.startswith(
+                "users/profile-pictures/"
+            )
+        )
+        self.assertTrue(
+            self.user.profile_picture.storage.exists(
+                self.user.profile_picture.name
+            )
+        )
+
+        me = self.client.get("/v1/users/auth/me/")
+        self.assertEqual(me.data["profile_picture"], url)
+
+        login = APIClient().post(
+            "/v1/users/auth/login/",
+            {"email": self.user.email, "password": "secret123"},
+            format="json",
+        )
+        self.assertEqual(login.data["user"]["profile_picture"], url)
+
+    def test_replacing_and_clearing_profile_picture_deletes_old_file(self):
+        first = self._upload_me(self._image("first.jpg"))
+        self.assertEqual(first.status_code, 200)
+        self.user.refresh_from_db()
+        old_name = self.user.profile_picture.name
+        storage = self.user.profile_picture.storage
+
+        second = self._upload_me(
+            self._image("second.png", PNG_BYTES, "image/png")
+        )
+        self.assertEqual(second.status_code, 200)
+        self.user.refresh_from_db()
+        new_name = self.user.profile_picture.name
+        self.assertNotEqual(new_name, old_name)
+        self.assertFalse(storage.exists(old_name))
+        self.assertTrue(storage.exists(new_name))
+
+        cleared = self.client.patch(
+            "/v1/users/auth/me/",
+            {"profile_picture": None},
+            format="json",
+        )
+        self.assertEqual(cleared.status_code, 200)
+        self.assertFalse(cleared.data["profile_picture"])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.profile_picture)
+        self.assertFalse(storage.exists(new_name))
+
+    def test_invalid_profile_pictures_are_rejected(self):
+        cases = [
+            ("not an image", self._image("bad.jpg", b"not-an-image"), False),
+            ("wrong extension", self._image("avatar.txt"), False),
+            ("empty file", self._image("empty.jpg", b""), False),
+            (
+                "mismatched content",
+                self._image("avatar.png", JPEG_BYTES, "image/png"),
+                False,
+            ),
+            (
+                "too large",
+                self._image(
+                    "large.jpg",
+                    JPEG_BYTES + b"\x00" * (1024 * 1024),
+                ),
+                True,
+            ),
+        ]
+        for label, upload, oversized in cases:
+            with self.subTest(label=label):
+                if oversized:
+                    with override_settings(PROFILE_PICTURE_MAX_UPLOAD_MB=1):
+                        response = self._upload_me(upload)
+                else:
+                    response = self._upload_me(upload)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(
+                    "profile_picture",
+                    response.data["errors"],
+                )
+
+    def test_staff_update_can_upload_profile_picture(self):
+        response = self.client.patch(
+            f"/v1/users/staff/{self.staff.pk}/",
+            {"profile_picture": self._image()},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "/media/users/profile-pictures/",
+            response.data["profile_picture"],
+        )
+        self.staff.refresh_from_db()
+        self.assertTrue(
+            self.staff.profile_picture.storage.exists(
+                self.staff.profile_picture.name
+            )
+        )
 
 
 class SeedDataTests(TestCase):

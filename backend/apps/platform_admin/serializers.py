@@ -124,6 +124,7 @@ class PlatformUserSerializer(serializers.ModelSerializer):
             "email",
             "name",
             "slug",
+            "profile_picture",
             "clinic",
             "role",
             "phone",

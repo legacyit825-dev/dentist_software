@@ -27,6 +27,9 @@ PASSWORD_RESET_TIMEOUT = int(
 )
 FREE_TRIAL_DAYS = int(os.environ.get("FREE_TRIAL_DAYS", 7))
 INVITATION_TTL_DAYS = int(os.environ.get("INVITATION_TTL_DAYS", 7))
+PROFILE_PICTURE_MAX_UPLOAD_MB = int(
+    os.environ.get("PROFILE_PICTURE_MAX_UPLOAD_MB", 5)
+)
 GOOGLE_OAUTH_CLIENT_IDS = [
     client_id.strip()
     for client_id in os.environ.get("GOOGLE_OAUTH_CLIENT_IDS", "").split(",")
@@ -141,7 +144,7 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-MEDIA_URL = "media/"
+MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

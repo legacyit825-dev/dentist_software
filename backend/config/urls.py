@@ -1,5 +1,7 @@
 """Root URL dispatcher, versioned."""
 
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
@@ -38,3 +40,6 @@ urlpatterns = [
 
 handler404 = "apps.utils.views.errors.not_found"
 handler500 = "apps.utils.views.errors.server_error"
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

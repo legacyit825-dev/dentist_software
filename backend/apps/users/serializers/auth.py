@@ -12,6 +12,10 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from apps.users.models import User
 from apps.users.services.google_oauth import verify_google_id_token
 from apps.users.services.onboarding import create_clinic_owner
+from apps.users.services.profile_pictures import (
+    delete_profile_picture,
+    validate_profile_picture as validate_profile_picture_file,
+)
 
 
 class ClinicLiteSerializer(serializers.Serializer):
@@ -30,6 +34,7 @@ class UserSerializer(serializers.ModelSerializer):
     clinic = ClinicLiteSerializer(read_only=True)
     role = RoleLiteSerializer(read_only=True)
     permissions = serializers.SerializerMethodField()
+    profile_picture = serializers.FileField(required=False, allow_null=True)
 
     class Meta:
         model = User
@@ -38,6 +43,7 @@ class UserSerializer(serializers.ModelSerializer):
             "email",
             "name",
             "slug",
+            "profile_picture",
             "clinic",
             "role",
             "permissions",
@@ -65,6 +71,23 @@ class UserSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_permissions(self, obj):
         return sorted(obj.permission_slugs())
+
+    def validate_profile_picture(self, value):
+        if value is None:
+            return value
+        try:
+            validate_profile_picture_file(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
+        return value
+
+    def update(self, instance, validated_data):
+        old_picture = instance.profile_picture
+        instance = super().update(instance, validated_data)
+        new_name = instance.profile_picture.name if instance.profile_picture else ""
+        if old_picture and old_picture.name and old_picture.name != new_name:
+            delete_profile_picture(old_picture)
+        return instance
 
 
 class LoginSerializer(serializers.Serializer):
