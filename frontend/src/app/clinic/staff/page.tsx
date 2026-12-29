@@ -60,7 +60,7 @@ export default function ClinicStaffManagementPage() {
   const [inviteRoleId, setInviteRoleId] = useState<string>("")
   const [invitePhoto, setInvitePhoto] = useState<string | null>(null)
   const [staffPhotoTarget, setStaffPhotoTarget] = useState<{
-    id: number
+    id: number | null
     name: string
     email: string
   } | null>(null)
@@ -558,6 +558,28 @@ export default function ClinicStaffManagementPage() {
                                 type="button"
                                 size="sm"
                                 variant="outline"
+                                onClick={() => {
+                                  setStaffPhotoTarget({
+                                    id: null,
+                                    name: inv.name || inv.email,
+                                    email: inv.email,
+                                  })
+                                  setStaffPhotoValue(inviteAvatar)
+                                }}
+                                className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#16324F]"
+                              >
+                                <Camera className="size-3.5 text-[#087E8B]" />
+                                <span>
+                                  {inviteAvatar
+                                    ? tPhotos("updatePhotoBtn")
+                                    : tPhotos("addPhotoBtn")}
+                                </span>
+                              </Button>
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
                                 onClick={() =>
                                   void handleCopyInviteLink(inv.id, inv.token)
                                 }
@@ -652,12 +674,20 @@ export default function ClinicStaffManagementPage() {
                   <Button
                     type="button"
                     onClick={() => {
-                      setStaffPhoto(
-                        clinicId,
-                        staffPhotoTarget.id,
-                        staffPhotoTarget.email,
-                        staffPhotoValue
-                      )
+                      if (staffPhotoTarget.id !== null) {
+                        setStaffPhoto(
+                          clinicId,
+                          staffPhotoTarget.id,
+                          staffPhotoTarget.email,
+                          staffPhotoValue
+                        )
+                      } else {
+                        setStaffPhotoByEmail(
+                          clinicId,
+                          staffPhotoTarget.email,
+                          staffPhotoValue
+                        )
+                      }
                       setStaffPhotoTarget(null)
                     }}
                     className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
+import { PhotoUploadField } from "@/components/shared/PhotoAvatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,14 +16,18 @@ import { Label } from "@/components/ui/label"
 import { SUPPORTED_ROLES } from "@/config/roles"
 import { useChangePassword, useUpdateProfile } from "@/hooks/auth"
 import { ApiRequestError } from "@/lib/apiClient"
+import { setStaffPhoto, useClinicPhotos } from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
 
 export default function AccountSecurityPage() {
   const t = useTranslations("DashboardPages.account")
+  const tPhotos = useTranslations("DashboardPages.photos")
   const tCommon = useTranslations("DashboardPages.common")
   const tAuth = useTranslations("AuthCommon")
   const router = useRouter()
   const { session, activeClinic } = useAuth()
+  const clinicId = activeClinic?.id ?? ""
+  const { getStaffPhoto } = useClinicPhotos(clinicId)
   const updateProfileMutation = useUpdateProfile()
   const changePasswordMutation = useChangePassword()
 
@@ -136,6 +141,22 @@ export default function AccountSecurityPage() {
               ) : null}
 
               <form onSubmit={handleProfileSubmit} className="space-y-4">
+                <PhotoUploadField
+                  value={getStaffPhoto(session?.userId, session?.email)}
+                  name={fullName.trim() || session?.fullName || "User"}
+                  label={tPhotos("profilePhotoLabel")}
+                  uploadLabel={tPhotos("uploadPhoto")}
+                  changeLabel={tPhotos("changePhoto")}
+                  removeLabel={tPhotos("removePhoto")}
+                  hint={tPhotos("photoHint")}
+                  invalidTypeError={tPhotos("errInvalidType")}
+                  fileTooLargeError={tPhotos("errTooLarge")}
+                  onChange={(next) => {
+                    if (clinicId && session?.userId) {
+                      setStaffPhoto(clinicId, session.userId, session.email, next)
+                    }
+                  }}
+                />
                 <div className="space-y-1.5">
                   <Label htmlFor="acc-name">{t("fullName")}</Label>
                   <Input

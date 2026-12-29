@@ -30,6 +30,7 @@ import { useTranslations } from "next-intl"
 import { Reveal } from "@/components/animations/Reveal"
 import { SaasLogo } from "@/components/marketing/SaasLogo"
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher"
+import { EntityAvatar } from "@/components/shared/PhotoAvatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { MOTION_CONFIG, scaledDuration } from "@/config/motion"
@@ -38,6 +39,7 @@ import {
   type DashboardNavItem,
 } from "@/config/roles"
 import { gsap, useGSAP } from "@/lib/gsap"
+import { useClinicPhotos } from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
 
 interface DashboardShellProps {
@@ -90,6 +92,7 @@ export function DashboardShell({
   const pathname = usePathname()
   const router = useRouter()
   const { session, activeClinic, userClinics, selectClinic, logout } = useAuth()
+  const { getStaffPhoto } = useClinicPhotos(activeClinic?.id ?? "")
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const shellRef = useRef<HTMLDivElement>(null)
   const mobileDrawerRef = useRef<HTMLDivElement>(null)
@@ -231,12 +234,19 @@ export function DashboardShell({
 
       {/* Sidebar Footer */}
       <div className="space-y-3 border-t border-[#E2E8F0] p-4">
-        <div className="rounded-lg bg-[#F8FAFC] p-3 text-xs">
-          <span className="block truncate font-semibold text-[#16324F]">
-            {session.fullName}
-          </span>
-          <p className="mt-0.5 truncate text-[#64748B]">{session.email}</p>
-          <Badge className="mt-2">{roleLabel}</Badge>
+        <div className="flex items-center gap-2.5 rounded-lg bg-[#F8FAFC] p-3 text-xs">
+          <EntityAvatar
+            src={getStaffPhoto(session.userId, session.email)}
+            name={session.fullName || session.email}
+            size="sm"
+          />
+          <div className="min-w-0 flex-1">
+            <span className="block truncate font-semibold text-[#16324F]">
+              {session.fullName}
+            </span>
+            <p className="mt-0.5 truncate text-[#64748B]">{session.email}</p>
+            <Badge className="mt-1.5">{roleLabel}</Badge>
+          </div>
         </div>
 
         <div className="flex items-center justify-center">

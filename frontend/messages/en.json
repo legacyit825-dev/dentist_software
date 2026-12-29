@@ -1187,8 +1187,10 @@
     "photos": {
       "patientPhotoLabel": "Patient Photo (Optional)",
       "staffPhotoLabel": "Staff Photo (Optional)",
+      "profilePhotoLabel": "Profile Photo (Optional)",
       "uploadPhoto": "Add Photo",
       "changePhoto": "Change Photo",
+      "updatePhotoBtn": "Update Photo",
       "removePhoto": "Remove",
       "addPhotoBtn": "Add Photo",
       "savePhotoBtn": "Save Photo",
@@ -1224,6 +1226,7 @@
       "staffTitle": "Settings & Appearance",
       "staffSubtitle": "Page theme and workspace information for {name}",
       "profileCardTitle": "My Admin Profile",
+      "staffProfileCardTitle": "My Profile",
       "fullName": "Full Name",
       "phone": "Phone Number",
       "specialization": "Specialization",
@@ -1233,6 +1236,7 @@
       "clinicName": "Clinic Name",
       "clinicIdSlug": "Clinic ID & Slug",
       "savedNotice": "Administrator profile updated successfully.",
+      "staffSavedNotice": "Your profile has been updated.",
       "saveError": "Could not update user profile.",
       "theme": {
         "cardTitle": "Page Theme & Appearance",

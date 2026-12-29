@@ -19,21 +19,14 @@ import { cn } from "cn"
 import { Magnetic } from "@/components/animations/Magnetic"
 import { SaasLogo } from "@/components/marketing/SaasLogo"
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher"
+import { EntityAvatar } from "@/components/shared/PhotoAvatar"
 import { Badge } from "@/components/ui/badge"
 import { MOTION_CONFIG, scaledDuration } from "@/config/motion"
 import { ROLE_METADATA } from "@/config/roles"
 import { MARKETING_NAV_LINKS } from "@/data/marketingData"
 import { gsap, useGSAP } from "@/lib/gsap"
+import { useClinicPhotos } from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
-
-function getUserInitials(name: string, email: string): string {
-  const source = name.trim() || email.trim()
-  const parts = source.split(/\s+/).filter(Boolean)
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-  }
-  return source.slice(0, 2).toUpperCase()
-}
 
 export function SaasNavbar() {
   const pathname = usePathname()
@@ -41,6 +34,7 @@ export function SaasNavbar() {
   const tNav = useTranslations("SaasNav")
   const tBrand = useTranslations("SaasBrand")
   const { session, activeClinic, isHydrated, logout } = useAuth()
+  const { getStaffPhoto } = useClinicPhotos(activeClinic?.id ?? "")
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
@@ -233,7 +227,7 @@ export function SaasNavbar() {
   const roleLabel = session?.activeRole
     ? ROLE_METADATA[session.activeRole].shortLabel
     : session?.backendRole?.name ?? "Clinic Member"
-  const initials = session ? getUserInitials(session.fullName, session.email) : ""
+  const userPhoto = session ? getStaffPhoto(session.userId, session.email) : null
 
   return (
     <header
@@ -341,9 +335,12 @@ export function SaasNavbar() {
                   aria-label={tNav("profileMenuAria")}
                   className="inline-flex h-10 items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-left transition-colors hover:border-[#087E8B]/40 hover:bg-[#F8FAFC]"
                 >
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#DFF5F5] text-xs font-semibold text-[#087E8B]">
-                    {initials}
-                  </span>
+                  <EntityAvatar
+                    src={userPhoto}
+                    name={session.fullName || session.email}
+                    size="sm"
+                    className="size-7 text-[11px]"
+                  />
                   <span className="hidden max-w-[140px] leading-tight xl:block">
                     <span className="block truncate text-xs font-semibold text-[#16324F]">
                       {session.fullName}
@@ -508,9 +505,12 @@ export function SaasNavbar() {
           ) : session ? (
             <div className="mt-4 space-y-3 border-t border-[#E2E8F0] pt-4">
               <div className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#DFF5F5] text-xs font-semibold text-[#087E8B]">
-                  {initials}
-                </span>
+                <EntityAvatar
+                  src={userPhoto}
+                  name={session.fullName || session.email}
+                  size="sm"
+                  className="size-9 text-xs"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-[#16324F]">
                     {session.fullName}

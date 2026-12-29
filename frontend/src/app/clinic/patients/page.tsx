@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { FileHeart, Grid2x2, Pencil, Search, UserPlus } from "lucide-react"
+import { Camera, FileHeart, Grid2x2, Pencil, Search, UserPlus } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { ProtectedRouteGuard } from "@/components/auth/ProtectedRouteGuard"
@@ -64,6 +64,9 @@ export default function ClinicPatientsPage() {
   const [editEmail, setEditEmail] = useState("")
   const [editAddress, setEditAddress] = useState("")
   const [editPhoto, setEditPhoto] = useState<string | null>(null)
+  const [photoTargetPatient, setPhotoTargetPatient] =
+    useState<DjangoPatientDto | null>(null)
+  const [photoModalValue, setPhotoModalValue] = useState<string | null>(null)
 
   const [historyPatient, setHistoryPatient] = useState<DjangoPatientDto | null>(null)
   const [histType, setHistType] = useState("allergy")
@@ -218,11 +221,23 @@ export default function ClinicPatientsPage() {
                       </td>
                       <td className="py-3.5 pr-4">
                         <div className="flex items-center gap-2.5">
-                          <EntityAvatar
-                            src={getPatientPhoto(patient.id)}
-                            name={`${patient.first_name} ${patient.last_name}`.trim()}
-                            size="sm"
-                          />
+                          <button
+                            type="button"
+                            disabled={!canWrite}
+                            onClick={() => {
+                              if (!canWrite) return
+                              setPhotoTargetPatient(patient)
+                              setPhotoModalValue(getPatientPhoto(patient.id))
+                            }}
+                            aria-label={tPhotos("patientPhotoActionAria")}
+                            className="rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-[#087E8B] disabled:pointer-events-none"
+                          >
+                            <EntityAvatar
+                              src={getPatientPhoto(patient.id)}
+                              name={`${patient.first_name} ${patient.last_name}`.trim()}
+                              size="sm"
+                            />
+                          </button>
                           <div>
                             <p className="font-semibold text-[#16324F]">
                               {patient.first_name} {patient.last_name}
@@ -270,6 +285,24 @@ export default function ClinicPatientsPage() {
                             >
                               <FileHeart className="size-3.5" />
                               <span>{t("historyBtn")}</span>
+                            </Button>
+                          ) : null}
+                          {canWrite ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => {
+                                setPhotoTargetPatient(patient)
+                                setPhotoModalValue(getPatientPhoto(patient.id))
+                              }}
+                              className="h-8 border-[#E2E8F0] px-2.5 text-xs text-[#16324F]"
+                            >
+                              <Camera className="size-3.5 text-[#087E8B]" />
+                              <span>
+                                {getPatientPhoto(patient.id)
+                                  ? tPhotos("updatePhotoBtn")
+                                  : tPhotos("addPhotoBtn")}
+                              </span>
                             </Button>
                           ) : null}
                           {canWrite ? (
@@ -409,6 +442,67 @@ export default function ClinicPatientsPage() {
           </DialogContent>
           </Dialog>
         ) : null}
+
+        {/* Edit Patient Photo Dialog */}
+        <Dialog
+          open={Boolean(photoTargetPatient)}
+          onOpenChange={(open) => !open && setPhotoTargetPatient(null)}
+        >
+          <DialogContent className="border border-[#E2E8F0] bg-white p-6 sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-semibold text-[#16324F]">
+                {tPhotos("editPatientPhotoTitle")}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#64748B]">
+                {photoTargetPatient
+                  ? `${photoTargetPatient.first_name} ${photoTargetPatient.last_name}`.trim()
+                  : ""}
+              </DialogDescription>
+            </DialogHeader>
+
+            {photoTargetPatient ? (
+              <div className="space-y-4 pt-1">
+                <PhotoUploadField
+                  value={photoModalValue}
+                  name={`${photoTargetPatient.first_name} ${photoTargetPatient.last_name}`.trim()}
+                  label={tPhotos("patientPhotoLabel")}
+                  uploadLabel={tPhotos("uploadPhoto")}
+                  changeLabel={tPhotos("changePhoto")}
+                  removeLabel={tPhotos("removePhoto")}
+                  hint={tPhotos("photoHint")}
+                  invalidTypeError={tPhotos("errInvalidType")}
+                  fileTooLargeError={tPhotos("errTooLarge")}
+                  onChange={setPhotoModalValue}
+                />
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setPhotoTargetPatient(null)}
+                  >
+                    {tCommon("cancel")}
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (clinicId) {
+                        setPatientPhoto(
+                          clinicId,
+                          photoTargetPatient.id,
+                          photoModalValue
+                        )
+                      }
+                      setPhotoTargetPatient(null)
+                    }}
+                    className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
+                  >
+                    {tPhotos("savePhotoBtn")}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </DialogContent>
+        </Dialog>
 
         {/* Edit Patient Contact Dialog */}
         <Dialog

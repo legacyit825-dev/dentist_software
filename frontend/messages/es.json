@@ -1187,8 +1187,10 @@
     "photos": {
       "patientPhotoLabel": "Foto del Paciente (Opcional)",
       "staffPhotoLabel": "Foto del Personal (Opcional)",
+      "profilePhotoLabel": "Foto de Perfil (Opcional)",
       "uploadPhoto": "Agregar Foto",
       "changePhoto": "Cambiar Foto",
+      "updatePhotoBtn": "Actualizar Foto",
       "removePhoto": "Quitar",
       "addPhotoBtn": "Agregar Foto",
       "savePhotoBtn": "Guardar Foto",
@@ -1224,6 +1226,7 @@
       "staffTitle": "Configuración y Apariencia",
       "staffSubtitle": "Tema de la página e información del espacio para {name}",
       "profileCardTitle": "Mi Perfil de Administrador",
+      "staffProfileCardTitle": "Mi Perfil",
       "fullName": "Nombre Completo",
       "phone": "Teléfono",
       "specialization": "Especialidad",
@@ -1233,6 +1236,7 @@
       "clinicName": "Nombre de Clínica",
       "clinicIdSlug": "ID y Slug",
       "savedNotice": "Perfil de administrador actualizado correctamente.",
+      "staffSavedNotice": "Su perfil se actualizó correctamente.",
       "saveError": "No se pudo actualizar el perfil.",
       "theme": {
         "cardTitle": "Tema y Apariencia de la Página",
