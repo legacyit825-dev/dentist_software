@@ -1,11 +1,28 @@
 """Staff user model: email login, scoped to a clinic."""
 
+import os
+import uuid
+
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
 from django.db import models
 
 from apps.utils.models.base_model import SoftDeleteModel
 from apps.utils.xlib.slugs import unique_slugify
+
+ALLOWED_PROFILE_PICTURE_EXTENSIONS = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+
+
+def profile_picture_upload_to(instance, filename):
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ALLOWED_PROFILE_PICTURE_EXTENSIONS:
+        ext = ""
+    return f"users/profile-pictures/{uuid.uuid4().hex}{ext}"
 
 
 class UserManager(BaseUserManager):
@@ -56,6 +73,11 @@ class User(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
     slug = models.SlugField(max_length=150)
     name = models.CharField(max_length=150)
     email = models.EmailField(unique=True)
+    profile_picture = models.FileField(
+        upload_to=profile_picture_upload_to,
+        max_length=255,
+        blank=True,
+    )
     phone = models.CharField(max_length=30, blank=True)
     specialization = models.CharField(max_length=150, blank=True)
     license_number = models.CharField(max_length=100, blank=True)

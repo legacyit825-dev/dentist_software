@@ -148,6 +148,7 @@ mode disabled.
 | `PASSWORD_RESET_THROTTLE_RATE` | `5/hour` | Reset request rate limit |
 | `FREE_TRIAL_DAYS` | `7` | Basic-plan trial length for self-service signup |
 | `INVITATION_TTL_DAYS` | `7` | Staff invitation lifetime |
+| `PROFILE_PICTURE_MAX_UPLOAD_MB` | `5` | Maximum user profile picture size in MB |
 | `SIGNUP_THROTTLE_RATE` | `5/hour` | Signup rate limit per IP |
 | `PLATFORM_LOGIN_THROTTLE_RATE` | `5/min` | Platform login rate limit per IP |
 | `INVITATION_ACCEPT_THROTTLE_RATE` | `10/hour` | Invitation acceptance rate limit |
@@ -237,6 +238,26 @@ POST  /v1/users/auth/change-password/
 POST  /v1/users/auth/password-reset/
 POST  /v1/users/auth/password-reset/confirm/
 ```
+
+### Profile Pictures
+
+Users can upload a profile picture with a multipart `PATCH` to their own
+profile:
+
+```http
+PATCH /v1/users/auth/me/
+Authorization: Bearer <access-token>
+Content-Type: multipart/form-data
+
+profile_picture=@avatar.jpg
+```
+
+Clinic admins can also upload or replace a staff member's picture through
+`PATCH /v1/users/staff/{id}/`. JPEG, PNG and WebP images up to 5 MB are
+supported. Send `profile_picture: null` to remove a picture. The `user` object
+returned by login, `/v1/users/auth/me/`, staff endpoints and platform user
+endpoints includes the `profile_picture` URL. In development, uploaded files
+are served from `/media/`; use external media storage in production.
 
 ### Google Sign-In
 
