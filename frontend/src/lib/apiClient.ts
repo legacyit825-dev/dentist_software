@@ -207,6 +207,9 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (config.url) {
     config.url = formatEndpointUrl(config.url)
   }
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+    config.headers.delete("Content-Type")
+  }
   const accessToken = getAccessToken()
   if (accessToken) {
     config.headers.set("Authorization", `Bearer ${accessToken}`)

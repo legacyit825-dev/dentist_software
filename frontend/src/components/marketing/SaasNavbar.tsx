@@ -25,7 +25,6 @@ import { MOTION_CONFIG, scaledDuration } from "@/config/motion"
 import { ROLE_METADATA } from "@/config/roles"
 import { MARKETING_NAV_LINKS } from "@/data/marketingData"
 import { gsap, useGSAP } from "@/lib/gsap"
-import { useClinicPhotos } from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
 
 export function SaasNavbar() {
@@ -34,7 +33,6 @@ export function SaasNavbar() {
   const tNav = useTranslations("SaasNav")
   const tBrand = useTranslations("SaasBrand")
   const { session, activeClinic, isHydrated, logout } = useAuth()
-  const { getStaffPhoto } = useClinicPhotos(activeClinic?.id ?? "")
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
@@ -227,7 +225,7 @@ export function SaasNavbar() {
   const roleLabel = session?.activeRole
     ? ROLE_METADATA[session.activeRole].shortLabel
     : session?.backendRole?.name ?? "Clinic Member"
-  const userPhoto = session ? getStaffPhoto(session.userId, session.email) : null
+  const userPhoto = session?.profilePictureUrl ?? null
 
   return (
     <header

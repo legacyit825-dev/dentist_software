@@ -16,7 +16,13 @@ export function useUpdateProfile() {
       authService.updateCurrentUser(payload),
     onSuccess: async (session) => {
       queryClient.setQueryData(authKeys.me(), session)
-      await queryClient.invalidateQueries({ queryKey: authKeys.me() })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: authKeys.me() }),
+        queryClient.invalidateQueries({
+          predicate: (query) =>
+            query.queryKey[0] === "clinic" && query.queryKey[2] === "staff",
+        }),
+      ])
     },
   })
 }

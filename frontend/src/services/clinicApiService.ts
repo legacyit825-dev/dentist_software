@@ -704,6 +704,25 @@ export const clinicApiService = {
     return res.data
   },
 
+  async updateStaffProfilePicture(
+    staffId: number,
+    file: File | null
+  ): Promise<DjangoStaffDto> {
+    if (file instanceof File) {
+      const formData = new FormData()
+      formData.append("profile_picture", file)
+      const res = await apiClient.patch<DjangoStaffDto>(
+        `/users/staff/${staffId}`,
+        formData
+      )
+      return res.data
+    }
+    const res = await apiClient.patch<DjangoStaffDto>(`/users/staff/${staffId}`, {
+      profile_picture: null,
+    })
+    return res.data
+  },
+
   // Subscriptions & Plans
   async getSubscriptionPlans(): Promise<DjangoPlanDto[]> {
     const res = await apiClient.get<
@@ -829,6 +848,7 @@ export interface DjangoStaffDto {
   email: string
   name: string
   slug: string
+  profile_picture?: string | null
   role: number
   permissions: string[]
   phone: string

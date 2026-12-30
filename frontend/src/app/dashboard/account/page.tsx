@@ -16,7 +16,6 @@ import { Label } from "@/components/ui/label"
 import { SUPPORTED_ROLES } from "@/config/roles"
 import { useChangePassword, useUpdateProfile } from "@/hooks/auth"
 import { ApiRequestError } from "@/lib/apiClient"
-import { setStaffPhoto, useClinicPhotos } from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
 
 export default function AccountSecurityPage() {
@@ -26,8 +25,6 @@ export default function AccountSecurityPage() {
   const tAuth = useTranslations("AuthCommon")
   const router = useRouter()
   const { session, activeClinic } = useAuth()
-  const clinicId = activeClinic?.id ?? ""
-  const { getStaffPhoto } = useClinicPhotos(clinicId)
   const updateProfileMutation = useUpdateProfile()
   const changePasswordMutation = useChangePassword()
 
@@ -142,7 +139,7 @@ export default function AccountSecurityPage() {
 
               <form onSubmit={handleProfileSubmit} className="space-y-4">
                 <PhotoUploadField
-                  value={getStaffPhoto(session?.userId, session?.email)}
+                  value={session?.profilePictureUrl ?? null}
                   name={fullName.trim() || session?.fullName || "User"}
                   label={tPhotos("profilePhotoLabel")}
                   uploadLabel={tPhotos("uploadPhoto")}
@@ -151,10 +148,17 @@ export default function AccountSecurityPage() {
                   hint={tPhotos("photoHint")}
                   invalidTypeError={tPhotos("errInvalidType")}
                   fileTooLargeError={tPhotos("errTooLarge")}
-                  onChange={(next) => {
-                    if (clinicId && session?.userId) {
-                      setStaffPhoto(clinicId, session.userId, session.email, next)
-                    }
+                  busy={updateProfileMutation.isPending}
+                  onFileSelect={async (file) => {
+                    setProfileNotice("")
+                    await updateProfileMutation.mutateAsync({
+                      profile_picture: file,
+                    })
+                    setProfileNotice(
+                      file
+                        ? tPhotos("photoUpdatedNotice")
+                        : tPhotos("photoRemovedNotice")
+                    )
                   }}
                 />
                 <div className="space-y-1.5">

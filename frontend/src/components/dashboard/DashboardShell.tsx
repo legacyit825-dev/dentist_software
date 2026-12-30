@@ -39,7 +39,6 @@ import {
   type DashboardNavItem,
 } from "@/config/roles"
 import { gsap, useGSAP } from "@/lib/gsap"
-import { useClinicPhotos } from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
 
 interface DashboardShellProps {
@@ -92,7 +91,6 @@ export function DashboardShell({
   const pathname = usePathname()
   const router = useRouter()
   const { session, activeClinic, userClinics, selectClinic, logout } = useAuth()
-  const { getStaffPhoto } = useClinicPhotos(activeClinic?.id ?? "")
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const shellRef = useRef<HTMLDivElement>(null)
   const mobileDrawerRef = useRef<HTMLDivElement>(null)
@@ -236,7 +234,7 @@ export function DashboardShell({
       <div className="space-y-3 border-t border-[#E2E8F0] p-4">
         <div className="flex items-center gap-2.5 rounded-lg bg-[#F8FAFC] p-3 text-xs">
           <EntityAvatar
-            src={getStaffPhoto(session.userId, session.email)}
+            src={session.profilePictureUrl}
             name={session.fullName || session.email}
             size="sm"
           />

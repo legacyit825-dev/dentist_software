@@ -36,10 +36,11 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
-  setStaffPhoto,
+  resolveProfilePictureUrl,
   setStaffPhotoByEmail,
   useClinicPhotos,
 } from "@/lib/photoStorage"
+import { authKeys } from "@/services/authService"
 import { useAuth } from "@/providers/AuthProvider"
 import { clinicApiService } from "@/services/clinicApiService"
 import { invitationEmailService } from "@/services/invitationEmailService"
@@ -216,6 +217,20 @@ export default function ClinicStaffManagementPage() {
     },
   })
 
+  const staffPhotoMutation = useMutation({
+    mutationFn: ({ id, file }: { id: number; file: File | null }) =>
+      clinicApiService.updateStaffProfilePicture(id, file),
+    onSuccess: async (updated) => {
+      await queryClient.invalidateQueries({
+        queryKey: ["clinic", clinicId, "staff"],
+      })
+      if (String(updated.id) === session?.userId) {
+        await queryClient.invalidateQueries({ queryKey: authKeys.me() })
+      }
+      setStaffPhotoValue(resolveProfilePictureUrl(updated.profile_picture))
+    },
+  })
+
   async function handleInviteSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (inviteMutation.isPending) return
@@ -279,7 +294,9 @@ export default function ClinicStaffManagementPage() {
                   {staffList.map((member) => {
                     const roleObj = roleMap.get(member.role)
                     const isSelf = String(member.id) === session?.userId
-                    const staffPhoto = getStaffPhoto(member.id, member.email)
+                    const staffPhoto =
+                      resolveProfilePictureUrl(member.profile_picture) ??
+                      getStaffPhoto(null, member.email)
                     return (
                       <div
                         key={member.id}
@@ -651,18 +668,47 @@ export default function ClinicStaffManagementPage() {
 
             {staffPhotoTarget ? (
               <div className="space-y-4 pt-1">
-                <PhotoUploadField
-                  value={staffPhotoValue}
-                  name={staffPhotoTarget.name}
-                  label={tPhotos("staffPhotoLabel")}
-                  uploadLabel={tPhotos("uploadPhoto")}
-                  changeLabel={tPhotos("changePhoto")}
-                  removeLabel={tPhotos("removePhoto")}
-                  hint={tPhotos("photoHint")}
-                  invalidTypeError={tPhotos("errInvalidType")}
-                  fileTooLargeError={tPhotos("errTooLarge")}
-                  onChange={setStaffPhotoValue}
-                />
+                {staffPhotoTarget.id !== null ? (
+                  <PhotoUploadField
+                    value={staffPhotoValue}
+                    name={staffPhotoTarget.name}
+                    label={tPhotos("staffPhotoLabel")}
+                    uploadLabel={tPhotos("uploadPhoto")}
+                    changeLabel={tPhotos("changePhoto")}
+                    removeLabel={tPhotos("removePhoto")}
+                    hint={tPhotos("photoHint")}
+                    invalidTypeError={tPhotos("errInvalidType")}
+                    fileTooLargeError={tPhotos("errTooLarge")}
+                    busy={staffPhotoMutation.isPending}
+                    onFileSelect={async (file) => {
+                      if (staffPhotoTarget.id === null) return
+                      await staffPhotoMutation.mutateAsync({
+                        id: staffPhotoTarget.id,
+                        file,
+                      })
+                    }}
+                  />
+                ) : (
+                  <PhotoUploadField
+                    value={staffPhotoValue}
+                    name={staffPhotoTarget.name}
+                    label={tPhotos("staffPhotoLabel")}
+                    uploadLabel={tPhotos("uploadPhoto")}
+                    changeLabel={tPhotos("changePhoto")}
+                    removeLabel={tPhotos("removePhoto")}
+                    hint={tPhotos("photoHint")}
+                    invalidTypeError={tPhotos("errInvalidType")}
+                    fileTooLargeError={tPhotos("errTooLarge")}
+                    onChange={(next) => {
+                      setStaffPhotoValue(next)
+                      setStaffPhotoByEmail(
+                        clinicId,
+                        staffPhotoTarget.email,
+                        next
+                      )
+                    }}
+                  />
+                )}
                 <div className="flex justify-end gap-2">
                   <Button
                     type="button"
@@ -670,29 +716,6 @@ export default function ClinicStaffManagementPage() {
                     onClick={() => setStaffPhotoTarget(null)}
                   >
                     {tCommon("cancel")}
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      if (staffPhotoTarget.id !== null) {
-                        setStaffPhoto(
-                          clinicId,
-                          staffPhotoTarget.id,
-                          staffPhotoTarget.email,
-                          staffPhotoValue
-                        )
-                      } else {
-                        setStaffPhotoByEmail(
-                          clinicId,
-                          staffPhotoTarget.email,
-                          staffPhotoValue
-                        )
-                      }
-                      setStaffPhotoTarget(null)
-                    }}
-                    className="bg-[#087E8B] text-white hover:bg-[#087E8B]/90"
-                  >
-                    {tPhotos("savePhotoBtn")}
                   </Button>
                 </div>
               </div>

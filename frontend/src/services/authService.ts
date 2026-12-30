@@ -1,5 +1,6 @@
 import { normalizeBackendRole } from "@/config/roles"
 import { apiClient, ApiRequestError } from "@/lib/apiClient"
+import { resolveProfilePictureUrl } from "@/lib/photoStorage"
 import {
   clearTokens,
   getRefreshToken,
@@ -31,6 +32,7 @@ export interface UpdateProfilePayload {
   phone?: string
   specialization?: string
   license_number?: string
+  profile_picture?: File | null
 }
 
 export interface ChangePasswordPayload {
@@ -121,6 +123,7 @@ export function mapBackendUserToSession(dto: BackendUserDto): AuthSession {
     fullName: dto.name || dto.email,
     email: dto.email,
     slug: dto.slug,
+    profilePictureUrl: resolveProfilePictureUrl(dto.profile_picture),
     phone: dto.phone ?? "",
     specialization: dto.specialization ?? "",
     licenseNumber: dto.license_number ?? "",
@@ -227,6 +230,24 @@ export const authService = {
   },
 
   async updateCurrentUser(payload: UpdateProfilePayload): Promise<AuthSession> {
+    if (payload.profile_picture instanceof File) {
+      const formData = new FormData()
+      formData.append("profile_picture", payload.profile_picture)
+      if (payload.name !== undefined) formData.append("name", payload.name)
+      if (payload.phone !== undefined) formData.append("phone", payload.phone)
+      if (payload.specialization !== undefined) {
+        formData.append("specialization", payload.specialization)
+      }
+      if (payload.license_number !== undefined) {
+        formData.append("license_number", payload.license_number)
+      }
+      const response = await apiClient.patch<BackendUserDto>(
+        "/users/auth/me",
+        formData
+      )
+      return mapBackendUserToSession(response.data)
+    }
+
     const response = await apiClient.patch<BackendUserDto>(
       "/users/auth/me",
       payload

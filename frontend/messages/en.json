@@ -1198,6 +1198,8 @@
       "editStaffPhotoTitle": "Staff Member Photo",
       "patientPhotoActionAria": "Add or update patient photo",
       "photoHint": "PNG or JPG up to 5 MB. Cropped cleanly to a square clinic avatar.",
+      "photoUpdatedNotice": "Profile picture updated successfully.",
+      "photoRemovedNotice": "Profile picture removed.",
       "errInvalidType": "Please choose a valid image file (PNG, JPG, WebP).",
       "errTooLarge": "Image must be 5 MB or smaller."
     },

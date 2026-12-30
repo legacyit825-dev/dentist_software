@@ -1198,6 +1198,8 @@
       "editStaffPhotoTitle": "Foto del Personal",
       "patientPhotoActionAria": "Agregar o actualizar foto del paciente",
       "photoHint": "PNG o JPG de hasta 5 MB. Se ajusta automáticamente al avatar.",
+      "photoUpdatedNotice": "Foto de perfil actualizada correctamente.",
+      "photoRemovedNotice": "Foto de perfil eliminada.",
       "errInvalidType": "Seleccione un archivo de imagen válido (PNG, JPG, WebP).",
       "errTooLarge": "La imagen debe pesar 5 MB o menos."
     },

@@ -13,7 +13,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { hasPermission, SUPPORTED_ROLES } from "@/config/roles"
-import { setStaffPhoto, useClinicPhotos } from "@/lib/photoStorage"
 import { useAuth } from "@/providers/AuthProvider"
 
 export default function ClinicSettingsPage() {
@@ -21,27 +20,20 @@ export default function ClinicSettingsPage() {
   const tPhotos = useTranslations("DashboardPages.photos")
   const tCommon = useTranslations("DashboardPages.common")
   const { session, activeClinic, updateProfile } = useAuth()
-  const clinicId = activeClinic?.id ?? ""
   const clinicNameFallback = activeClinic?.name ?? tCommon("clinicFallback")
   const canManageClinicSettings = hasPermission(
     session?.activeRole,
     "clinic:manage_settings",
     activeClinic
   )
-  const { getStaffPhoto } = useClinicPhotos(clinicId)
-  const currentSavedPhoto = getStaffPhoto(session?.userId, session?.email)
 
   const [fullName, setFullName] = useState(session?.fullName ?? "")
   const [phone, setPhone] = useState(session?.phone ?? "")
   const [specialization, setSpecialization] = useState(session?.specialization ?? "")
   const [licenseNumber, setLicenseNumber] = useState(session?.licenseNumber ?? "")
-  const [photoDraft, setPhotoDraft] = useState<string | null>(null)
-  const [photoDirty, setPhotoDirty] = useState(false)
   const [notice, setNotice] = useState("")
   const [errorMessage, setErrorMessage] = useState("")
   const [saving, setSaving] = useState(false)
-
-  const effectivePhoto = photoDirty ? photoDraft : currentSavedPhoto
 
   async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -55,16 +47,26 @@ export default function ClinicSettingsPage() {
         specialization: specialization.trim(),
         license_number: licenseNumber.trim(),
       })
-      if (photoDirty && clinicId && session?.userId) {
-        setStaffPhoto(clinicId, session.userId, session.email, photoDraft)
-        setPhotoDirty(false)
-      }
       setNotice(
         canManageClinicSettings ? t("savedNotice") : t("staffSavedNotice")
       )
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : t("saveError")
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handlePhotoUpload(file: File | null) {
+    setNotice("")
+    setErrorMessage("")
+    setSaving(true)
+    try {
+      await updateProfile({ profile_picture: file })
+      setNotice(
+        file ? tPhotos("photoUpdatedNotice") : tPhotos("photoRemovedNotice")
       )
     } finally {
       setSaving(false)
@@ -114,7 +116,7 @@ export default function ClinicSettingsPage() {
               <CardContent className="px-6">
                 <form onSubmit={handleSaveProfile} className="space-y-4">
                   <PhotoUploadField
-                    value={effectivePhoto}
+                    value={session?.profilePictureUrl ?? null}
                     name={fullName.trim() || session?.fullName || "User"}
                     label={tPhotos("profilePhotoLabel")}
                     uploadLabel={tPhotos("uploadPhoto")}
@@ -123,14 +125,8 @@ export default function ClinicSettingsPage() {
                     hint={tPhotos("photoHint")}
                     invalidTypeError={tPhotos("errInvalidType")}
                     fileTooLargeError={tPhotos("errTooLarge")}
-                    onChange={(next) => {
-                      setPhotoDraft(next)
-                      setPhotoDirty(true)
-                      if (clinicId && session?.userId) {
-                        setStaffPhoto(clinicId, session.userId, session.email, next)
-                        setPhotoDirty(false)
-                      }
-                    }}
+                    busy={saving}
+                    onFileSelect={handlePhotoUpload}
                   />
                   <div className="space-y-1.5">
                     <Label htmlFor="set-name">{t("fullName")}</Label>

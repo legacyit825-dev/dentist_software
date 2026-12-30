@@ -6,7 +6,10 @@ import { Camera, Trash2, Upload } from "lucide-react"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { compressImageFile } from "@/lib/photoStorage"
+import {
+  compressImageFile,
+  compressImageToFile,
+} from "@/lib/photoStorage"
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -70,7 +73,9 @@ interface PhotoUploadFieldProps {
   hint: string
   invalidTypeError: string
   fileTooLargeError: string
-  onChange: (nextDataUrl: string | null) => void
+  busy?: boolean
+  onChange?: (nextDataUrl: string | null) => void
+  onFileSelect?: (nextFile: File | null) => Promise<void> | void
 }
 
 export function PhotoUploadField({
@@ -83,12 +88,16 @@ export function PhotoUploadField({
   hint,
   invalidTypeError,
   fileTooLargeError,
+  busy = false,
   onChange,
+  onFileSelect,
 }: PhotoUploadFieldProps) {
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState("")
   const [processing, setProcessing] = useState(false)
+
+  const isDisabled = busy || processing
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -98,13 +107,45 @@ export function PhotoUploadField({
     setError("")
     setProcessing(true)
     try {
-      const compressed = await compressImageFile(file)
-      onChange(compressed)
+      if (onFileSelect) {
+        const compressedFile = await compressImageToFile(file)
+        await onFileSelect(compressedFile)
+      } else if (onChange) {
+        const compressed = await compressImageFile(file)
+        onChange(compressed)
+      }
     } catch (err) {
       if (err instanceof Error && err.message === "FILE_TOO_LARGE") {
         setError(fileTooLargeError)
+      } else if (
+        err instanceof Error &&
+        ["INVALID_TYPE", "READ_FAILED", "LOAD_FAILED", "CANVAS_UNAVAILABLE", "COMPRESS_FAILED"].includes(
+          err.message
+        )
+      ) {
+        setError(invalidTypeError)
+      } else if (err instanceof Error && err.message) {
+        setError(err.message)
       } else {
         setError(invalidTypeError)
+      }
+    } finally {
+      setProcessing(false)
+    }
+  }
+
+  async function handleRemove() {
+    setError("")
+    setProcessing(true)
+    try {
+      if (onFileSelect) {
+        await onFileSelect(null)
+      } else if (onChange) {
+        onChange(null)
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message) {
+        setError(err.message)
       }
     } finally {
       setProcessing(false)
@@ -129,7 +170,7 @@ export function PhotoUploadField({
               ref={inputRef}
               id={inputId}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               onChange={(e) => void handleFileChange(e)}
               className="sr-only"
             />
@@ -137,7 +178,7 @@ export function PhotoUploadField({
               type="button"
               size="sm"
               variant="outline"
-              disabled={processing}
+              disabled={isDisabled}
               onClick={() => inputRef.current?.click()}
               className="h-8 border-[#E2E8F0] bg-white px-2.5 text-xs text-[#16324F] hover:border-[#087E8B]/40"
             >
@@ -154,11 +195,8 @@ export function PhotoUploadField({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={processing}
-                onClick={() => {
-                  setError("")
-                  onChange(null)
-                }}
+                disabled={isDisabled}
+                onClick={() => void handleRemove()}
                 className="h-8 border-[#E2E8F0] bg-white px-2.5 text-xs text-[#64748B] hover:text-[#16324F]"
               >
                 <Trash2 className="size-3.5" />

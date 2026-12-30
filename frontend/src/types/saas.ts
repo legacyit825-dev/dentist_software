@@ -128,6 +128,7 @@ export interface BackendUserDto {
   email: string
   name: string
   slug: string
+  profile_picture?: string | null
   clinic: BackendClinicLite | null
   role: BackendRoleLite | null
   permissions: string[]
@@ -150,6 +151,7 @@ export interface AuthSession {
   fullName: string
   email: string
   slug: string
+  profilePictureUrl: string | null
   phone: string
   specialization: string
   licenseNumber: string

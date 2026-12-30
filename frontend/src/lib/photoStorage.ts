@@ -181,7 +181,36 @@ export function useClinicPhotos(clinicId: string | number) {
   }
 }
 
-export function compressImageFile(file: File, targetSize = 256): Promise<string> {
+export function resolveProfilePictureUrl(
+  rawUrl?: string | null
+): string | null {
+  if (!rawUrl || !rawUrl.trim()) return null
+  const trimmed = rawUrl.trim()
+  if (
+    trimmed.startsWith("data:") ||
+    trimmed.startsWith("blob:") ||
+    trimmed.startsWith("/api/media/")
+  ) {
+    return trimmed
+  }
+  if (trimmed.startsWith("/media/")) {
+    return `/api${trimmed}`
+  }
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.pathname.startsWith("/media/")) {
+      return `/api${parsed.pathname}${parsed.search}`
+    }
+    return trimmed
+  } catch {
+    return trimmed.startsWith("/") ? trimmed : `/api/media/${trimmed}`
+  }
+}
+
+function renderCroppedSquareCanvas(
+  file: File,
+  targetSize: number
+): Promise<HTMLCanvasElement> {
   return new Promise((resolve, reject) => {
     if (!file.type.startsWith("image/")) {
       reject(new Error("INVALID_TYPE"))
@@ -211,10 +240,42 @@ export function compressImageFile(file: File, targetSize = 256): Promise<string>
           return
         }
         ctx.drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize)
-        resolve(canvas.toDataURL("image/jpeg", 0.82))
+        resolve(canvas)
       }
       img.src = String(reader.result)
     }
     reader.readAsDataURL(file)
+  })
+}
+
+export async function compressImageFile(
+  file: File,
+  targetSize = 256
+): Promise<string> {
+  const canvas = await renderCroppedSquareCanvas(file, targetSize)
+  return canvas.toDataURL("image/jpeg", 0.82)
+}
+
+export async function compressImageToFile(
+  file: File,
+  targetSize = 512
+): Promise<File> {
+  const canvas = await renderCroppedSquareCanvas(file, targetSize)
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new Error("COMPRESS_FAILED"))
+          return
+        }
+        resolve(
+          new File([blob], "profile-picture.jpg", {
+            type: "image/jpeg",
+          })
+        )
+      },
+      "image/jpeg",
+      0.86
+    )
   })
 }
